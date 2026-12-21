@@ -42,18 +42,26 @@
     CONNECTING:'正在连接', RECONNECTING:'正在重连', LISTENING:'正在收听', PAUSED:'已暂停', WORKING:'正在执行',
     THINKING:'正在思考', ACTION:'正在操作', IDLE:'空闲', READY:'就绪', SPEAKING:'正在说话', STOPPED:'已停止',
   };
-  const english = Object.fromEntries(Object.entries(translations).map(([a,b])=>[b,a]));
+  const originals = new WeakMap();
   const update = () => {
-    const dict = document.documentElement.lang.startsWith('zh') ? translations : english;
+    const locale = document.documentElement.lang;
+    document.documentElement.dir = /^(ar|he)/.test(locale) ? 'rtl' : 'ltr';
+    const localize = (el, attr) => {
+      const value = el[attr];
+      const prev = originals.get(el);
+      const key = prev?.text === value ? prev.key : value;
+      if (!Object.hasOwn(translations, key)) return;
+      const clean = key.replace(/^🎙 |^■ | \(Esc\)$/g, '');
+      const fallback = locale.startsWith('zh') ? translations[key] : key;
+      const text = window.controlText(locale, clean, fallback);
+      originals.set(el, {key, text});
+      if (text !== value) el[attr] = text;
+    };
     for (const el of document.querySelectorAll('.brand>span:first-child,.controls label,.controls button,.controls option[value=""],#targetSelect option,#sendBtn,#statusText')) {
-      if (Object.hasOwn(dict,el.textContent)) el.textContent = dict[el.textContent];
+      localize(el, 'textContent');
     }
-    for (const el of document.querySelectorAll('#serialSelect,#refreshDevBtn,#promptInput')) {
-      for (const attr of ['placeholder','title']) {
-        const value = el.getAttribute(attr);
-        if (Object.hasOwn(dict,value)) el.setAttribute(attr,dict[value]);
-      }
-    }
+    localize(document.getElementById('promptInput'), 'placeholder');
+    for (const el of document.querySelectorAll('#serialSelect,#refreshDevBtn')) localize(el, 'title');
   };
   const observer = new MutationObserver(update);
   observer.observe(document.querySelector('header'),{childList:true,subtree:true,characterData:true});

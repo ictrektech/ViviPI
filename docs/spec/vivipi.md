@@ -44,3 +44,12 @@ GET voice, speaker and video status requests carry a percent-encoded model
 in X-ViviPI-Model. Pass only the documented Auto controls, never arbitrary
 authorization headers. Keep local-only routing and explicit predictions
 capabilities intact and surface the resolved Auto model on the response.
+
+## Desktop control
+
+Settings → MiniSkydive / Freefall offers one active engine. Older settings use
+MiniSkydive. A change requires stopping the previous session and confirming a
+new launch. Both engines use the desktop language and host-resolved direct or
+scheduler vision and speech models. Freefall only controls the current desktop.
+Test unauthenticated access rejection, synthetic vision streaming, and dry runs
+in the native workers on all three build targets.

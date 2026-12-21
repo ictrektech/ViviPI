@@ -22,3 +22,14 @@ test('scheduler retains host identity and only accepts chat vision models', () =
     alias: { modelID: 'vision', capabilities: { input: ['image'] } } } } };
   assert.equal(schedulerModels(chamber, bridge)[0].url, url);
 });
+
+test('honor exact provider image input declarations and disabled models', () => {
+  const providerId = 'local';
+  const providerRules = [{providerId, config:{api:{type:'openai-chat-completions',baseUrl:'http://localhost/v1'},
+    personalModelIds:['text','camera','off']}}];
+  const manualProviderModelRules = ['text','camera','off'].map(modelId => ({
+    providerId, modelId, config:{enabled:modelId !== 'off',properties:{inputFormat:{supportsImage:modelId !== 'text'}}},
+  }));
+  const config = {providerConfigRules:{providerRules}, modelConfigRules:{manualProviderModelRules}};
+  assert.deepEqual(directModels({config}).map(m=>m.model), ['camera']);
+});

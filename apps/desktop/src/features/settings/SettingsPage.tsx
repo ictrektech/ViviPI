@@ -278,7 +278,7 @@ export function SettingsPage() {
                   void invoke(IPC.invoke.viviSettings, page, language).catch(error => window.alert(error.message));
                 }}>
                 <span className="settings-nav-icon">{page === "im" ? <IconBot /> : page === "vos" ? <IconServer /> : <IconMonitor />}</span>
-                <span className="settings-nav-label">{page === "im" ? (i18n.language.startsWith("zh") ? "IM 机器人" : "IM bots") : page === "update" ? (i18n.language.startsWith("zh") ? "检查 ViviPI 更新" : "Check ViviPI updates") : page === "mini" ? "MiniSkydive" :
+                <span className="settings-nav-label">{page === "im" ? (i18n.language.startsWith("zh") ? "IM 机器人" : "IM bots") : page === "update" ? (i18n.language.startsWith("zh") ? "检查 ViviPI 更新" : "Check ViviPI updates") : page === "mini" ? "MiniSkydive / Freefall" :
                   i18n.language.startsWith("zh") ? "VOS 主机" : "VOS hosts"}</span>
               </button>)}
           </div>}

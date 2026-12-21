@@ -34,6 +34,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: |
           echo "MINI_REV=$(cat vivi/miniskydive/revision)" >> "$GITHUB_ENV"
+          echo "FREEFALL_REV=$(cat vivi/miniskydive/freefall-revision)" >> "$GITHUB_ENV"
           for f in vivi/im/*.mjs vivi/vos/*.mjs vivi/miniskydive/*.mjs; do node --check "$f"; done
           node --test vivi/*.test.mjs vivi/miniskydive/*.test.mjs
       - uses: actions/checkout@v6
@@ -41,6 +42,12 @@ jobs:
           repository: MiG-NJU/MiniSkydive
           ref: ${{ env.MINI_REV }}
           path: mini-source
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: walidboulanouar/freefall
+          ref: ${{ env.FREEFALL_REV }}
+          path: freefall-source
           persist-credentials: false
       - uses: actions/setup-python@v6
         with:
@@ -53,7 +60,7 @@ jobs:
           set -euo pipefail
           cargo build --release --locked -p host-core &
           pid=$!
-          python vivi/miniskydive/build.py mini-source
+          python vivi/miniskydive/build.py mini-source freefall-source
           pnpm install --frozen-lockfile
           node scripts/vivipi-version.mjs --stage
           pnpm --filter '@pi-desktop/desktop^...' build

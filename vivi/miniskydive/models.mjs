@@ -10,10 +10,19 @@ export function directModels(config, auth = {}) {
     if (token !== String(token) || token.startsWith('{')) return;
     models.push({ id: JSON.stringify([provider, model, url]), label: provider + ' · ' + model, model, url, token });
   }
+  const rules = config.config?.modelConfigRules ?? {};
+  const byModel = new Map();
+  for (const row of [...(rules.providerModelRules ?? []), ...(rules.manualProviderModelRules ?? [])]) {
+    byModel.set(JSON.stringify([row.providerId, row.modelId]), row.config);
+  }
   for (const rule of config.config?.providerConfigRules?.providerRules ?? []) {
     const { api, access, personalModelIds, builtinModelIds, enabled } = rule.config;
     if (enabled === false || api?.type !== wire) continue;
-    for (const id of new Set([...(personalModelIds ?? []), ...(builtinModelIds ?? [])])) add(rule.providerName || rule.providerId, id, api.baseUrl, access?.apiKey ?? '');
+    for (const id of new Set([...(personalModelIds ?? []), ...(builtinModelIds ?? [])])) {
+      const model = byModel.get(JSON.stringify([rule.providerId, id]));
+      if (model?.enabled === false || model?.properties?.inputFormat?.supportsImage === false) continue;
+      add(rule.providerName || rule.providerId, id, api.baseUrl, access?.apiKey ?? '');
+    }
   }
   for (const [id, provider] of Object.entries({ ...config.provider, ...config.providers })) {
     if (provider.activation === 'disabled' || /anthropic|responses/.test(provider.package ?? provider.npm)) continue;
@@ -21,7 +30,7 @@ export function directModels(config, auth = {}) {
     const options = provider.options ?? provider.settings ?? {};
     for (const [key, model] of Object.entries(provider.models ?? {})) {
       const inputs = model.modalities?.input ?? model.capabilities?.input;
-      if (inputs && !inputs.includes('image')) continue;
+      if (model.supportsImages === false || (inputs && !inputs.includes('image'))) continue;
       add(id, model.modelID ?? model.id ?? key, options.baseURL, options.apiKey ?? auth[id]?.key ?? '');
     }
   }
@@ -47,7 +56,12 @@ async function read(path) {
 }
 
 export async function catalog(bridge, codeDir, providers) {
-  const direct = directModels(providers ?? {});
+  const env = process.env;
+  const dir = env.OPENCODE_CONFIG_DIR || join(env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'opencode');
+  const direct = codeDir
+    ? directModels(await read(env.ZCODE_PERSONAL_PROVIDER_CONFIG_FILE || join(codeDir, 'provider_config.json')))
+    : providers ? directModels(providers) : directModels(await read(env.OPENCODE_CONFIG || join(dir, 'opencode.json')),
+        await read(join(env.XDG_DATA_HOME || join(homedir(), '.local/share'), 'opencode', 'auth.json')));
   async function get(route) {
     if (!bridge) return {};
     const res = await fetch(bridge.origin + route, { headers: { authorization: 'Bearer ' + bridge.key },

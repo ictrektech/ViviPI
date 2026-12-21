@@ -42,9 +42,9 @@ require VOS. The original project documentation follows the ViviPI notes.
   and competing consumers if messages fail. Disconnect removes the encrypted
   local binding, leaving running tasks intact. No public IM endpoint, VOS
   login or LAN listener is required. See Usage and API in IM bots.
-- Settings → Appearance → Language controls VOS hosts, IM bots, MiniSkydive
+- Settings → Appearance → Language controls VOS hosts, IM bots, MiniSkydive / Freefall
   and the update dialog. Switching languages keeps unsaved settings in memory.
-- Settings → ViviPI → MiniSkydive opens the embedded console settings.
+- Settings → ViviPI → MiniSkydive / Freefall opens the embedded console settings.
   Select an OpenAI Chat Completions vision provider and optionally VOS
   transcription. Allow screen recording, accessibility and microphone when
   needed. In dry run, the embedded console acknowledges simulated commands
@@ -60,7 +60,7 @@ prerelease labels. Reset the counter only when the numeric version changes.
 Users of earlier numeric-only updaters must install the first suffixed
 release manually from [GitHub Releases](https://github.com/ictrektech/ViviPI/releases/latest).
 The CI
-builds the pinned MiniSkydive source (matching VAI modules/MiniSkydive)
+builds the pinned MiniSkydive and Freefall sources from VAI modules
 on each target. An isolated macos-release job signs and notarizes both Mac
 architectures. No VOS image, VOS package or store publication is involved.
 The desktop integration under vivi/ adapts code from ictrektech/ViviCode
@@ -892,3 +892,23 @@ See [LICENSE](LICENSE) for details.
 <sub>Local-first · Model-agnostic · Plugin-powered</sub>
 
 </div>
+
+## MiniSkydive / Freefall
+
+Open **Settings → MiniSkydive / Freefall** on the desktop. Existing profiles keep MiniSkydive.
+Choose an engine and a vision model from a configured OpenAI-compatible provider or a signed-in
+VOS host with a V-Scheduler vision deployment. For manual setup, enter a base URL, model and
+key. Both use POST `<base_url>/chat/completions` with image input. Freefall requires streaming.
+Select local speech recognition or a V-Scheduler transcription model. Save, start in dry run
+and check the destination before confirming. Dry runs still send screen images to the model.
+Stop before switching engines or disabling dry run. macOS requires Screen Recording and
+Accessibility for control, plus Input Monitoring for Freefall. Enable microphone access for
+voice and restart after changing permissions. On Windows allow desktop microphone access and
+keep target apps at the same privilege level. Use Stop or close the console to end control.
+
+Freefall uses its own planner, safety gate and OS input backend on the current desktop.
+It declines actions requiring additional confirmation. External WebSocket sessions, Android,
+fallback vision endpoints and persistent memory are MiniSkydive options. Main controls follow
+the app language. Technical descriptions use Chinese or English. Existing model APIs are unchanged.
+No public desktop-control endpoint is exposed. If a model is missing, check its image input
+and Chat Completions support, refresh the provider connection and reload the list.

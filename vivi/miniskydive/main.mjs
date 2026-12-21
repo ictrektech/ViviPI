@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, safeStorage, shell, systemPreferences } from 'electron';
+import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, safeStorage, shell, systemPreferences } from 'electron';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
@@ -25,22 +25,25 @@ export function attachMini(wc, bridge, codeDir, blocked = () => false, providers
 }
 
 let consoleLanguage;
-function setConsoleLanguage(zh) {
-  consoleLanguage = zh ? 'zh-CN' : 'en';
+function setConsoleLanguage(locale) {
+  consoleLanguage = locale;
+  if (worker?.stdin.writable) worker.stdin.write(JSON.stringify({ locale }) + '\n');
   if (consoleWindow && !consoleWindow.isDestroyed()) {
     void consoleWindow.webContents.executeJavaScript("document.documentElement.lang = " + JSON.stringify(consoleLanguage)).catch(() => {});
   }
 }
 export function updateLocale(locale) {
-  setConsoleLanguage(locale.startsWith('zh'));
-  if (settingsWindow && !settingsWindow.isDestroyed()) settingsWindow.webContents.send('vivi:locale', locale);
+  if (!/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(locale)) return;
+  setConsoleLanguage(locale);
+  for (const wc of panels.keys()) if (!wc.isDestroyed()) wc.send('vivi:locale', locale);
 }
 
 export function showMini(bridge, codeDir, locale, providers) {
+  updateLocale(locale);
   if (settingsWindow) return settingsWindow.focus();
-  settingsWindow = new BrowserWindow({ width: 760, height: 790, title: 'MiniSkydive',
+  settingsWindow = new BrowserWindow({ width: 760, height: 790, title: 'MiniSkydive / Freefall',
     webPreferences: { sandbox: true, contextIsolation: true, preload: join(base, 'preload.cjs'),
-      additionalArguments: ['--vivi-language=' + (locale.startsWith('zh') ? 'zh' : 'en')] } });
+      additionalArguments: ['--vivi-language=' + locale] } });
   settingsWindow.once('closed', () => { settingsWindow = undefined; });
   return attachMini(settingsWindow.webContents, bridge, codeDir, undefined, providers);
 }
@@ -53,7 +56,7 @@ function stop() {
 app.on('before-quit', stop);
 
 async function launch(config) {
-  setConsoleLanguage(config.zh);
+  setConsoleLanguage(config.locale || (config.zh ? 'zh' : 'en'));
   const nonce = randomUUID();
   const exe = join(base, 'runtime', 'MiniSkydive', mac ? 'MiniSkydive' : 'MiniSkydive.exe');
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
@@ -76,7 +79,7 @@ async function launch(config) {
   });
   if (worker !== child) return;
   const host = '127.0.0.1:' + port;
-  const win = new BrowserWindow({ width: 860, height: 670, title: 'MiniSkydive',
+  const win = new BrowserWindow({ width: 860, height: 670, title: config.engine === 'freefall' ? 'Freefall' : 'MiniSkydive',
     webPreferences: { sandbox: true, contextIsolation: true, partition: 'mini-' + randomUUID() } });
   consoleWindow = win;
   win.setContentProtection(!config.showOwnWindow);
@@ -100,7 +103,7 @@ async function launch(config) {
     child.kill();
   });
   await win.loadURL('http://' + host + '/console');
-  if (!win.isDestroyed()) await wc.executeJavaScript('document.documentElement.lang = ' + JSON.stringify(consoleLanguage) + ';\n' + await readFile(join(base, 'draw.js'), 'utf8'));
+  if (!win.isDestroyed()) await wc.executeJavaScript('document.documentElement.lang = ' + JSON.stringify(consoleLanguage) + ';\n' + await readFile(join(base, 'locale.js'), 'utf8') + '\n' + await readFile(join(base, 'draw.js'), 'utf8'));
   if (config.shortcuts && !win.isDestroyed()) {
     register('Alt+Space', () => win.isVisible() ? win.hide() : win.show());
     register('Control+Space', () => { void wc.executeJavaScript('document.getElementById("micBtn").click()'); });
@@ -125,6 +128,7 @@ ipcMain.handle('vivi:mini', async (event, action, input) => {
     mic: systemPreferences.getMediaAccessStatus('microphone'),
   };
   if (action === 'permissions') {
+    if (mac && input === 'input') return shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent');
     if (mac && input === 'mic') return shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone');
     if (mac && input === 'access') return shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility');
     if (mac) systemPreferences.isTrustedAccessibilityClient(true);
@@ -141,6 +145,9 @@ ipcMain.handle('vivi:mini', async (event, action, input) => {
     return { data, defaults, vision: labels(owner.models.vision), speech: labels(owner.models.speech), mac };
   }
   if (!['save','start'].includes(action)) throw new Error('Unsupported action');
+  input.engine ??= 'miniskydive';
+  if (!['freefall','miniskydive'].includes(input.engine)) throw new Error('Unsupported engine');
+  if (action === 'start' && (consoleWindow || pending || worker)) return 'busy';
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const temp = file + '.' + randomUUID();
   await writeFile(temp, safeStorage.encryptString(JSON.stringify(input)), { mode: 0o600 });
@@ -148,6 +155,13 @@ ipcMain.handle('vivi:mini', async (event, action, input) => {
   if (action === 'save') return;
   if (consoleWindow) { consoleWindow.show(); return true; }
   if (pending || worker) throw new Error('Busy');
+  const freefall = input.engine === 'freefall';
+  if (freefall) {
+    input.websocket = '';
+    input.agent.device_target = 'auto';
+    input.agent.allow_slow_bash = false;
+    input.llm.fallback_base_url = input.llm.fallback_model = input.fallback = '';
+  }
   if (input.websocket?.trim()) {
     const target = new URL(input.websocket.trim());
     const local = ['localhost', '127.0.0.1', '[::1]'].includes(target.hostname);
@@ -188,17 +202,26 @@ ipcMain.handle('vivi:mini', async (event, action, input) => {
   const zh = input.zh;
   pending = true;
   try {
-    const result = await dialog.showMessageBox({ type: 'warning', title: 'MiniSkydive',
-      message: zh ? '允许 MiniSkydive 读取屏幕并执行任务？' : 'Allow MiniSkydive to read the screen and run tasks?',
+    const engine = freefall ? 'Freefall' : 'MiniSkydive';
+    const result = await dialog.showMessageBox({ type: 'warning', title: engine,
+      message: zh ? `允许 ${engine} 读取屏幕并执行任务？` : `Allow ${engine} to read the screen and run tasks?`,
       detail: [vision?.label || url.origin + ' · ' + input.llm.model, speech?.label || input.asr.mode,
         input.agent.dry_run ? (zh ? '演练模式' : 'Dry run') : (zh ? '允许控制设备' : 'Device control enabled'),
         input.agent.allow_slow_bash ? 'Shell enabled' : '', input.llm.fallback_base_url].filter(Boolean).join('\n'),
       buttons: zh ? ['取消','启动'] : ['Cancel','Start'], defaultId: 0, cancelId: 0 });
     if (!result.response || event.sender.isDestroyed()) return false;
-    if (mac && !input.agent.dry_run && ['macos','auto'].includes(input.agent.device_target) &&
-        (!systemPreferences.isTrustedAccessibilityClient(true) || systemPreferences.getMediaAccessStatus('screen') !== 'granted')) {
-      await shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture');
-      return 'permissions';
+    if (mac && ['macos','auto'].includes(input.agent.device_target)) {
+      if (systemPreferences.getMediaAccessStatus('screen') === 'not-determined') {
+        await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: {width: 0, height: 0} }).catch(() => []);
+      }
+      if (systemPreferences.getMediaAccessStatus('screen') !== 'granted') {
+        await shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture');
+        return 'permissions';
+      }
+      if (!input.agent.dry_run && !systemPreferences.isTrustedAccessibilityClient(true)) {
+        await shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility');
+        return 'permissions';
+      }
     }
     if (input.llm.fallback_base_url && !input.fallback && input.token &&
         new URL(input.llm.fallback_base_url).origin !== url.origin) throw new Error('Separate fallback key required');
