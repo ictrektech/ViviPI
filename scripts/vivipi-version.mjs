@@ -1,17 +1,22 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-export function nextVersion(upstream, previous = '') {
+function numericVersion(upstream) {
   if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.test(upstream)) throw Error('Invalid upstream version');
-  const prefix = upstream + '-vos.';
+  return upstream.split('-')[0];
+}
+
+export function nextVersion(upstream, previous = '') {
+  const prefix = numericVersion(upstream) + '-vos.';
   const counter = previous.startsWith(prefix) ? previous.slice(prefix.length) : '00';
   if (!/^\d{2}$/.test(counter) || counter === '99') throw Error('Invalid or exhausted VOS counter');
   return prefix + String(Number(counter) + 1).padStart(2, '0');
 }
 
 function stage(upstream, previous) {
-  const version = previous.startsWith(upstream + '-vos.') ? previous : nextVersion(upstream);
-  if (!/-vos\.(0[1-9]|[1-9]\d)$/.test(version) || version.slice(0,-7) !== upstream ||
+  const base = numericVersion(upstream);
+  const version = previous.startsWith(base + '-vos.') ? previous : nextVersion(upstream);
+  if (!/-vos\.(0[1-9]|[1-9]\d)$/.test(version) || version.slice(0,-7) !== base ||
       (process.env.GITHUB_REF_TYPE === 'tag' && process.env.GITHUB_REF_NAME !== 'vivipi-v' + version)) {
     throw Error('Release version does not match the imported source or trigger');
   }

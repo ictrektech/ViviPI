@@ -110,7 +110,7 @@ the candidate/base and Host binary hash; uncommitted task changes are explicit.
 Preserve upstream versions on sync. Run `bash scripts/update_version.sh --dry-run`
 to preview the next build. From clean main, omit the flag to commit VERSION
 and publish the trigger. The two-digit VOS suffix starts at 01 for each
-upstream version. Only the CI packaging workspace normalizes the Electron
+numeric upstream version. Only the CI packaging workspace normalizes the Electron
 SemVer counter. Public assets, UI and signatures retain both digits. The sole workflow, `.github/workflows/vivipi.yml`, builds
 native macOS and Windows packages. Dispatch main for validation only. A
 `vivipi-v*` tag enables signing and publication after verification.

@@ -18,4 +18,4 @@ Keep only .github/workflows/vivipi.yml. Exclude upstream workflows and
 ViviPI desktop workflow before signing.
 
 Retain the imported workspace version, including prerelease identifiers.
-VERSION tracks the last ViviPI desktop build independently of upstream.
+Use only major.minor.patch for release numbering. VERSION tracks the last ViviPI desktop build independently of upstream.

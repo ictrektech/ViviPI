@@ -45,8 +45,8 @@ require VOS. The original project documentation follows the ViviPI notes.
 Keep the imported PI Desktop version in the workspace manifests. From clean
 main, preview with `bash scripts/update_version.sh --dry-run`. Run without
 the flag to commit VERSION and push the vivipi-v trigger. Public releases
-append -vos.01 through -vos.99 to the complete upstream version, including
-any beta suffix. The counter resets on each upstream version change.
+append -vos.01 through -vos.99 to the numeric upstream version. Ignore
+prerelease labels. Reset the counter only when the numeric version changes.
 Users of earlier numeric-only updaters must install the first suffixed
 release manually from [GitHub Releases](https://github.com/ictrektech/ViviPI/releases/latest).
 The CI
