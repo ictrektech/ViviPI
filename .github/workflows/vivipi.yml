@@ -34,7 +34,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: |
           echo "MINI_REV=$(cat vivi/miniskydive/revision)" >> "$GITHUB_ENV"
-          for f in vivi/im/*.mjs vivi/im/ui.js vivi/im/preload.cjs vivi/vos/*.mjs vivi/miniskydive/*.mjs; do node --check "$f"; done
+          for f in vivi/im/*.mjs vivi/vos/*.mjs vivi/miniskydive/*.mjs; do node --check "$f"; done
           node --test vivi/*.test.mjs vivi/miniskydive/*.test.mjs
       - uses: actions/checkout@v6
         with:

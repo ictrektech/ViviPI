@@ -1,0 +1,56 @@
+.im-settings {
+  container-type: inline-size;
+  color: var(--ds-text-primary);
+  font-size: var(--text-sm);
+  line-height: 1.55;
+  --im-line: 1px solid var(--ds-border-default);
+  --im-muted: var(--ds-text-muted);
+}
+.im-settings button { display:inline-flex; align-items:center; gap:7px; color:inherit; border-radius:9px; cursor:pointer; padding:7px 10px; }
+.im-settings button:disabled { opacity:.48; cursor:default; }
+.im-settings button:enabled:hover { background:var(--ds-bg-hover); }
+.im-settings :is(input,select,button,summary):focus-visible {outline:2px solid var(--ds-focus);outline-offset:2px}
+.im-settings .im-refresh { margin-left:auto; color:var(--im-muted); }
+.im-settings h2 {font-size:var(--text-md,14px);font-weight:600;margin:23px 0 10px}
+.im-settings strong {font-size:14px;font-weight:550;overflow-wrap:anywhere}
+.im-platforms {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.im-platforms button,.im-bound button {background:var(--ds-bg-elevated);text-align:left;border:var(--im-line);gap:12px;padding:16px 14px;min-width:0;border-radius:13px;transition:background .15s,border-color .15s}
+.im-platforms button:enabled:hover,.im-bound button:enabled:hover {border-color:var(--ds-border-strong)}
+.im-settings img:not(.im-qr) {width:33px;height:33px;object-fit:contain;flex:none;border-radius:8px}
+.im-settings small {color:var(--im-muted);display:flex;gap:7px;align-items:center;font-size:12px;margin-top:2px}
+.im-platforms svg,.im-bound svg {margin-left:auto;color:var(--ds-text-faint);flex:none}
+.im-info,.im-guide,.im-setup p {color:var(--im-muted);line-height:1.65}
+.im-info {display:flex;gap:8px;align-items:flex-start;margin:20px 0}
+.im-info svg {flex:none;margin-top:2px;color:var(--ds-success)}
+.im-guide {border-top:var(--im-line);margin-top:24px;padding-top:16px}
+.im-guide summary {display:flex;align-items:center;gap:7px;cursor:pointer;width:fit-content;color:var(--ds-text-secondary)}
+.im-guide summary:after {content:"⌄";margin-left:3px}
+.im-guide[open] summary:after {transform:rotate(180deg)}
+.im-settings .im-back {color:var(--im-muted);margin:-8px 0 8px -8px}
+.im-bound {display:grid;gap:8px}
+.im-bound button {width:100%}
+.im-bound span:first-of-type {min-width:0;flex:1;overflow-wrap:anywhere}
+.im-state {display:inline-flex;align-items:center;gap:6px;color:var(--im-muted);font-size:12px;margin-left:auto}
+.im-state:before {content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.im-state[data-status=running] {color:var(--ds-success)}
+.im-setup {background:var(--ds-bg-elevated);border:var(--im-line);padding:20px 22px;border-radius:15px}
+.im-heading,.im-pair,.im-setup footer,.im-session>div {display:flex;align-items:center;gap:10px}
+.im-heading strong {font-size:17px}
+.im-pair {justify-content:center;gap:24px;flex-wrap:wrap;padding:25px 0 10px}
+.im-pair p {max-width:260px;margin:6px 0 13px}
+.im-qr {width:min(186px,100%);background:white;padding:8px;border-radius:12px;border:var(--im-line);box-sizing:border-box}
+.im-settings .im-link {color:var(--ds-text-link);padding-inline:5px}
+.im-pair .im-link {margin:9px 0 0 -5px}
+.im-session {border-top:var(--im-line);padding-top:14px;margin-top:20px}
+.im-session>div {justify-content:space-between}
+.im-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.im-fields label {font-weight:500}
+.im-setup :is(input,select) {display:block;width:100%;box-sizing:border-box;background:var(--ds-settings-field-bg,var(--ds-bg-inset));border:var(--im-line);border-radius:8px;padding:8px 10px;color:inherit;font:inherit;font-weight:400;margin-top:6px;min-height:36px}
+.im-setup footer {margin-top:20px;justify-content:space-between}
+.im-settings button.primary {background:var(--ds-accent);color:var(--ds-accent-foreground);margin-left:auto;padding:8px 16px;font-weight:550}
+.im-settings button.primary:enabled:hover {background:var(--ds-accent-hover)}
+.im-settings .im-error,.im-settings .im-danger {color:var(--ds-error)}
+@container (max-width:605px) {.im-platforms {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:410px) {.im-platforms,.im-fields {grid-template-columns:1fr}.im-setup {padding:14px}.im-pair {gap:12px}}
+@media (prefers-reduced-motion:no-preference) {.im-spin {animation:im-turn 1.1s linear infinite}}
+@keyframes im-turn {to{transform:rotate(360deg)}}

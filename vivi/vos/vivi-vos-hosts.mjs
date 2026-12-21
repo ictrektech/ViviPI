@@ -19,21 +19,29 @@ const managerPath = () => path.join(projectDir(), 'vivi-vos-hosts.html');
 const file = () => path.join(app.getPath('userData'), 'vivi-vos-hosts.json');
 const instances = new Map();
 const contexts = new Map();
+let uiLocale = app.getLocale();
+export function setLocale(locale) {
+  if (uiLocale === locale) return;
+  uiLocale = locale;
+  if (manager && !manager.isDestroyed()) manager.webContents.send('vivi:locale', locale);
+  if (miniModule) miniModule.updateLocale(locale);
+}
+let miniModule;
 let manager;
 let selectedKey;
 async function pickKey() {
   const { canceled, filePaths } = await dialog.showOpenDialog(manager, {
-    title: app.getLocale().startsWith('zh') ? '选择 SSH 私钥' : 'Select SSH private key',
+    title: uiLocale.startsWith('zh') ? '选择 SSH 私钥' : 'Select SSH private key',
     properties: ['openFile', 'showHiddenFiles'],
   });
   if (canceled || !filePaths[0]) return;
   if (/\.pub$/i.test(filePaths[0])) {
-    throw new Error(app.getLocale().startsWith('zh') ? '请选择私钥文件，不要选择 .pub 公钥。' : 'Choose the private key, not its .pub file.');
+    throw new Error(uiLocale.startsWith('zh') ? '请选择私钥文件，不要选择 .pub 公钥。' : 'Choose the private key, not its .pub file.');
   }
   return filePaths[0];
 }
 async function approveSkill(host, id, operation) {
-  const zh = app.getLocale().startsWith('zh');
+  const zh = uiLocale.startsWith('zh');
   const { response } = await dialog.showMessageBox({
     type: operation ? 'warning' : 'question',
     message: operation ? {
@@ -51,7 +59,7 @@ let agentSkills;
 const ssh = sshSessions(refreshSkills);
 app.once('before-quit', () => ssh.close());
 async function approveSsh(host, command) {
-  const zh = app.getLocale().startsWith('zh');
+  const zh = uiLocale.startsWith('zh');
   const { sshUser, sshPort } = connectionOptions(host);
   const choice = await dialog.showMessageBox({
     type: 'warning',
@@ -147,7 +155,7 @@ async function verifyHost(host) {
     probe.setCertificateVerifyProc(null);
     await probe.closeAllConnections();
   }
-  const zh = app.getLocale().startsWith('zh');
+  const zh = uiLocale.startsWith('zh');
   const fingerprint = observed.pin.toUpperCase().match(/../g).join(':');
   const choice = await dialog.showMessageBox(manager, {
     type: 'warning', defaultId: 0, cancelId: 0, noLink: true,
@@ -297,7 +305,7 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
   if (command === 'debug-ping') return checkHttp(host);
   if (command === 'check-ssh') {
     const { sshUser, sshPort } = connectionOptions(host);
-    const zh = app.getLocale().startsWith('zh');
+    const zh = uiLocale.startsWith('zh');
     if (!sshUser) throw new Error('SSH user required');
     let password = String(data.password || '');
     let credential;
@@ -411,7 +419,7 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
   if (command === 'diagnostic-prompt') {
     const id = vosAppId(data.appId);
     const skill = 'vivipi-' + appSkillName(host, id);
-    const prompt = app.getLocale().startsWith('zh')
+    const prompt = uiLocale.startsWith('zh')
       ? `请用技能 ${skill} 排查 ${host.origin} 的应用 ${id}。读取应用状态、工作流阶段和最近错误，列出依据和修复建议。不要直接执行变更。`
       : `Use skill ${skill} to diagnose ${id} on ${host.origin}. Inspect app state, workflow stage and last error. Report evidence and propose a repair without applying changes.`;
     clipboard.writeText(prompt);
@@ -427,7 +435,7 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
       const reply = await call('/v1000/app-store/check_compatibility', { json: selection });
       if (reply.data?.compatible === false) throw new Error('The selected release or profile is incompatible with this VOS host.');
     }
-    const localized = app.getLocale().startsWith('zh');
+    const localized = uiLocale.startsWith('zh');
     const actions = { restart: ['Restart', '重启'], install: ['Install', '安装'], upgrade: ['Upgrade', '升级'], uninstall: ['Uninstall', '卸载'] };
     const label = actions[data.action][localized ? 1 : 0];
     const { response } = await dialog.showMessageBox(manager, {
@@ -455,7 +463,7 @@ export function showVosHosts() {
     title: 'ViviPI · VOS',
     width: 930, height: 765, minWidth: 650, minHeight: 520, autoHideMenuBar: true,
     webPreferences: {
-      additionalArguments: [app.getLocale().startsWith('zh') ? '--vivi-language=zh' : '--vivi-language=en'],
+      additionalArguments: [uiLocale.startsWith('zh') ? '--vivi-language=zh' : '--vivi-language=en'],
       preload: path.join(projectDir(), 'vivi-vos-hosts-preload.cjs'),
       contextIsolation: true, sandbox: true, nodeIntegration: false,
     },
@@ -512,8 +520,8 @@ export async function start(host) {
 export async function showMiniSkydive() {
   if (!currentHost) throw new Error('ViviPI is starting');
   await initializing;
-  const mini = await import('../miniskydive/main.mjs');
-  return mini.showMini(asrBridge, undefined, app.getLocale(), () => miniProviders(currentHost));
+  miniModule = await import('../miniskydive/main.mjs');
+  return miniModule.showMini(asrBridge, undefined, uiLocale, () => miniProviders(currentHost));
 }
 export async function documents() {
   if (!agentSkills) return [];
@@ -526,7 +534,8 @@ export async function documents() {
     const id = 'vivipi-' + slug;
     const label = /^description: (.+)$/m.exec(meta[1])?.[1] || slug;
     const description = label.startsWith('"') ? JSON.parse(label) : label;
-    const name = slug === 'reimbursement' ? 'reimbursement' : description;
+    const display = (uiLocale.startsWith('zh') ? /^display-zh: (.+)$/m : /^display-en: (.+)$/m).exec(meta[1]);
+    const name = slug === 'reimbursement' ? 'reimbursement' : display ? JSON.parse(display[1]) : description;
     const date = (await fs.stat(file)).mtime.toISOString();
     return { record:{id,name,description,enabled:true,source:'imported',path:file,sizeBytes:Buffer.byteLength(text),createdAt:date,updatedAt:date},
       document:{id,name,body:text.slice(meta[0].length),location:file} };

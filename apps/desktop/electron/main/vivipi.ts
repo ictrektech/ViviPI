@@ -6,13 +6,14 @@ import type { UserSkillRecord } from "@pi-desktop/shared";
 import type { LoadedSkillDocument } from "./skill-document";
 
 interface DesktopIM {
-  showIM(): void;
+  requestIM(win: Electron.BrowserWindow, command: string, input: unknown, zh: boolean): Promise<unknown>;
   attachIM(workspace: import("./lan-webui/workspace").LanWorkspace,
     subscribe: typeof import("./lan-webui/agent-tap").onLanAgentEvent, render: (value: string) => string): void;
 }
 interface Desktop {
   start(host: HostProcess): Promise<void>;
   checkUpdates(locale: string): Promise<void>;
+  setLocale(locale: string): void;
   showVosHosts(): void;
   showMiniSkydive(): Promise<void>;
   documents(): Promise<Array<{ record: UserSkillRecord; document: LoadedSkillDocument }>>;

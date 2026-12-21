@@ -33,7 +33,8 @@ type ModelRowProps = {
 function ModelRow({ t, provider, model, index, highlighted, active, showProvider, selectModel }: ModelRowProps) {
   const optionTitle = model.modelId;
   const alias = composerModelBinding(provider, model.modelId)?.alias?.trim();
-  const optionDisplayName = composerModelDisplayName(provider, model.modelId);
+  const fullName = composerModelDisplayName(provider, model.modelId);
+  const optionDisplayName = fullName.split("/").pop() || fullName;
   return (
     <button
       type="button"
@@ -45,13 +46,13 @@ function ModelRow({ t, provider, model, index, highlighted, active, showProvider
       onClick={() => void selectModel(provider, model.modelId)}
     >
       <span className="composer-model-option-main">
-        {/*
-          One label per row, never both: the name the user set wins over the
-          catalog's, and an alias carries its own tone so which one is on
-          screen stays visible. The wire id remains the row's title.
-        */}
-        <span className={`composer-model-label ${alias ? "is-alias" : ""}`}>
-          {alias || optionDisplayName}
+        <span className="composer-model-identity">
+          <span className={`composer-model-label ${alias ? "is-alias" : ""}`}>
+            {alias || optionDisplayName}
+          </span>
+          {(alias || optionDisplayName) !== model.modelId && (
+            <span className="composer-model-path">{model.modelId}</span>
+          )}
         </span>
         <span className="composer-model-option-meta">
           {showProvider ? (
@@ -128,7 +129,6 @@ export function ComposerModelList({
   const isActive = (provider: ProviderPublic, model: ModelInfo) =>
     selectedProviderId === provider.id && sameComposerModelId(selectedModelId ?? "", model.modelId);
   const flatCount = recentEntries.length + modelGroups.reduce((sum, group) => sum + group.models.length, 0);
-  const railIndex = sections.findIndex((section) => section.id === activeSection);
   let flatIndex = recentEntries.length;
   return <>
     <label className="composer-model-search">
@@ -181,12 +181,6 @@ export function ComposerModelList({
     >
       {showSectionRail ? (
         <div className="composer-model-rail" role="group" aria-label={t("chat.modelSources")}>
-          <span
-            className="composer-model-rail-indicator"
-            aria-hidden="true"
-            data-hidden={railIndex < 0 ? "true" : undefined}
-            style={{ "--rail-index": Math.max(railIndex, 0) } as CSSProperties}
-          />
           {sections.map((section) => {
             const label = section.kind === "recent" ? t("chat.recentModels") : section.label;
             const current = section.id === activeSection;
@@ -201,6 +195,7 @@ export function ComposerModelList({
                 className={`composer-model-rail-item ${current ? "active" : ""}`}
                 onClick={() => selectSection(section.id)}
               >
+                {current && <span className="composer-model-rail-indicator" aria-hidden="true" />}
                 <span className="composer-model-rail-label">{label}</span>
                 {section.kind === "provider" ? (
                   <span className="composer-model-rail-count">{section.count}</span>

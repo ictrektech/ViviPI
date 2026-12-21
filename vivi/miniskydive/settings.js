@@ -1,16 +1,43 @@
-const { request, zh, dark } = window.mini;
+const { request, dark } = window.mini;
+let zh = window.mini.zh;
 const t = (cn, en) => zh ? cn : en;
 document.documentElement.lang = zh ? 'zh' : 'en';
 document.documentElement.classList.toggle('dark', dark);
 const byId = id => document.getElementById(id);
 const statusLine = byId('status');
-const message = t('请检查模型、系统权限和运行组件。', 'Check the model, OS permissions and desktop runtime.');
+const message = () => t('请检查模型、系统权限和运行组件。', 'Check the model, OS permissions and desktop runtime.');
 const element = (parent, tag, text = '') => {
   const node = document.createElement(tag);
   node.textContent = text;
   parent.append(node);
   return node;
 };
+const chineseFields = {
+  dialect:'模型协议', base_url:'接口地址', model:'模型', fallback_base_url:'备用接口地址', fallback_model:'备用模型',
+  timeout_s:'超时（秒）', action_max_tokens:'操作最大令牌数', reflect_max_tokens:'复盘最大令牌数',
+  reflect_reasoning_effort:'复盘推理强度', reflect_effort_int:'复盘推理强度数值', max_tokens:'上下文最大令牌数',
+  reserve_output_tokens:'预留输出令牌数', evict_high_ratio:'触发清理的占用比例', rollover_idle_ratio:'空闲时切换上下文的比例',
+  evict_target_ratio:'清理后目标占用比例', pin_prefix_tokens:'固定前缀令牌数', keep_initial_frame:'保留首帧',
+  compact_evicted_summary:'压缩已清理内容的摘要', prefill_on_rollover:'切换上下文时预填充', max_summary_chars:'摘要最大字符数',
+  image_token_estimate:'单张图片预计令牌数', runs_dir:'运行记录目录', persistent_desktop_memory:'持久保存桌面记忆',
+  desktop_memory_id:'桌面记忆标识', restore_recent_memory:'恢复最近记忆', backend:'检测引擎', sample_rate:'采样率（Hz）',
+  frame_ms:'帧长（毫秒）', speech_dbfs:'语音阈值（dBFS）', silero_threshold:'Silero 识别阈值', silero_model_path:'Silero 模型路径',
+  start_ms:'语音起始时长（毫秒）', hangover_ms:'语音结束延时（毫秒）', streaming_partial:'流式显示中间结果',
+  partial_min_ms:'中间结果最短时长（毫秒）', partial_interval_ms:'中间结果间隔（毫秒）', mode:'识别模式',
+  endpoint:'服务地址', local_model_dir:'本地模型目录', language:'语音识别语言', max_steps_per_task:'每个任务的最大步数',
+  fast_burst_max_steps:'快速连续操作最大步数', reflect_mode:'复盘模式', coord_space:'坐标系', device_target:'目标设备',
+  adb_serial:'ADB 设备序列号', adb_path:'ADB 路径', post_action_settle_ms:'操作后等待时间（毫秒）',
+  post_action_fresh_timeout_ms:'操作后获取新画面的超时（毫秒）', auto_capture_screen:'自动截屏',
+  proactive_screen_watch:'主动观察屏幕', watch_min_interval_s:'观察最短间隔（秒）', watch_min_change_ratio:'画面最小变化比例',
+  watch_post_action_cooldown_s:'操作后观察冷却时间（秒）', active_stream_min_interval_s:'连续采集最短间隔（秒）',
+  active_stream_min_change_ratio:'连续采集最小变化比例', think_frame_interval_ms:'思考时采集画面间隔（毫秒）',
+  watch_max_edge:'画面最长边（像素）', jpeg_quality:'JPEG 质量', early_action_on_partial:'根据语音中间结果提前操作',
+  early_action_min_chars:'提前操作所需最少字符数', early_action_max_per_utterance:'每句话最多提前操作次数',
+  slow_bash_timeout_s:'Shell 命令超时（秒）', slow_max_tool_rounds:'规划模式最大工具调用轮数',
+};
+const chineseChoices = {auto:'自动',local:'本地',mock:'模拟',http:'HTTP',ws:'WebSocket',energy:'能量检测',
+  windows:'Windows 桌面',macos:'macOS 桌面',android:'安卓设备',phone:'手机',always:'始终复盘',smart:'智能复盘',
+  pixel:'像素坐标',normalized:'归一化坐标'};
 function field(parent, label, obj, key, options, secret = false) {
   const row = element(parent, 'label', label);
   const input = element(row, options ? 'select' : 'input');
@@ -33,9 +60,11 @@ function field(parent, label, obj, key, options, secret = false) {
     obj[key] = input.type === 'checkbox' ? input.checked : input.type === 'number' ? input.valueAsNumber : input.value;
   };
 }
-async function load() {
+let snapshot;
+async function load(reuse = false) {
   statusLine.textContent = t('正在读取模型…', 'Loading models…');
-  const { data, vision, speech, mac, defaults } = await request('load');
+  if (!reuse) snapshot = await request('load');
+  const { data, vision, speech, mac, defaults } = snapshot;
   data.zh = zh;
   byId('help').textContent = t(
     '仅支持兼容 OpenAI Chat Completions 的视觉模型。启动后屏幕内容会发送给所选模型，首次使用本地语音识别需下载模型。关闭控制台即可停止。 ',
@@ -63,7 +92,7 @@ async function load() {
       await request('stop');
       await request('start', data);
       await refresh();
-    } catch { statusLine.textContent = message; }
+    } catch { statusLine.textContent = message(); }
   };
   data.shortcuts ??= false;
   field(models, t('全局快捷键（控制台打开期间）','Global shortcuts while the console is open'), data, 'shortcuts');
@@ -80,7 +109,7 @@ async function load() {
     const current = await request('status');
     const yes = t('已允许','Allowed'), no = t('未允许','Not allowed');
     state.textContent = [current.running ? t('运行中','Running') : t('未运行','Stopped'),
-      t('麦克风 ','Microphone ') + current.mic,
+      t('麦克风 ','Microphone ') + t(({granted:yes,denied:no,'not-determined':'待授权',restricted:'受限制',unknown:'未知'})[current.mic] || current.mic, current.mic),
       ...(mac ? [t('屏幕录制 ','Screen Recording ') + (current.screen ? yes : no),
         t('辅助功能 ','Accessibility ') + (current.access ? yes : no)] : [])].join(' · ');
   }
@@ -107,12 +136,12 @@ async function load() {
     details.open = group === 'agent';
     for (const key of Object.keys(defaults[group])) {
       const label = key === 'dry_run' ? t('演练模式（不执行操作）','Dry run (no actions)') :
-        key === 'allow_slow_bash' ? t('允许执行 Shell 命令','Allow shell commands') : key.replaceAll('_', ' ');
-      field(details, label, data[group], key, choices[key]?.map(id => ({ id, label:id })));
+        key === 'allow_slow_bash' ? t('允许执行 Shell 命令','Allow shell commands') : t(chineseFields[key] || key.replaceAll('_', ' '), key.replaceAll('_', ' '));
+      field(details, label, data[group], key, choices[key]?.map(id => ({ id, label:t(chineseChoices[id] ?? id,id) })));
     }
     for (const key of group === 'llm' ? ['token','fallback'] : group === 'asr' ? ['speech'] : []) {
       data[key] ??= '';
-      field(details, key + ' API key', data, key, null, true);
+      field(details, t(({token:'视觉模型密钥',fallback:'备用模型密钥',speech:'语音识别密钥'})[key], key + ' API key'), data, key, null, true);
     }
   }
   byId('actions').replaceChildren();
@@ -131,10 +160,17 @@ async function load() {
         statusLine.textContent = result === 'permissions' ? byId('help').textContent : result === false ? '' :
           key === 'save' ? t('已保存，重启控制台后生效','Saved. Restart the console to apply.') :
           key === 'stop' ? t('已停止','Stopped') : '';
-      } catch { statusLine.textContent = message; }
+      } catch { statusLine.textContent = message(); }
       finally { button.disabled = false; }
     };
   }
   statusLine.textContent = '';
 }
-load().catch(() => { statusLine.textContent = message; });
+load().catch(() => { statusLine.textContent = message(); });
+
+window.mini.onLocale(value => {
+  if (zh === value) return;
+  zh = value;
+  document.documentElement.lang = zh ? 'zh' : 'en';
+  if (snapshot) load(true).catch(() => { statusLine.textContent = message(); });
+});

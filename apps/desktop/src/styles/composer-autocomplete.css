@@ -157,3 +157,9 @@
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: var(--text-sm-plus, var(--text-md));
 }
+
+.composer-ac-item .vos-app-label {
+  font-family: inherit;
+  font-weight: var(--font-weight-medium);
+  min-width: 0;
+}

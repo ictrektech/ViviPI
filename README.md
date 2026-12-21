@@ -8,11 +8,15 @@ require VOS. The original project documentation follows the ViviPI notes.
 - In Settings → ViviPI → VOS hosts, enter a LAN IP, HTTPS port (default 1180)
   and VOS credentials. Verify the certificate fingerprint with the administrator.
   Connect each account separately. Refresh the host and return to the main
-  window to see available models. Use the exact host and model, including
+  window to see available models. The picker shows the model or alias above
+  the full route. Long routes and source names wrap. Search and selection
+  retain the full model ID. Use the exact host and model, including
   Auto when the scheduler advertises it. Removing a host disconnects its SSH
   session and removes its managed providers. It does not uninstall remote apps.
 - In a local agent chat type `/` and search for the host or app. Select its
-  diagnostic skill before asking for a repair. Approve each operation only
+  app and host by their visible names. If host names collide, check the
+  account or address shown in parentheses. Select the diagnostic skill
+  before asking for a repair. Approve each operation only
   after checking its target and impact. For SSH choose ictrek, vivibit or
   another account and provide a password or private key. Credentials are
   never guessed. The SSH command set is limited to diagnostics, service and
@@ -24,16 +28,22 @@ require VOS. The original project documentation follows the ViviPI notes.
   Use GET audio/voices, audio/speakers or ml/video/structure/tasks/{task_id} with X-ViviPI-Model set to the percent-encoded qualified ID. Streaming audio transcriptions use the same header with POST. For Auto ml/predictions send X-VScheduler-Auto-Capability with image_embedding, face_recognition, person_reid or ocr. X-VScheduler-Auto-Local-Only: true restricts Auto to local models.
   Placement follows the scheduler catalog. Streaming WebSockets are excluded.
 - Settings → ViviPI → IM bots connects the desktop directly to Telegram,
-  Feishu, Lark, Discord, Slack, WeChat, WeCom, DingTalk or QQ. Create a local
-  session first. Use a dedicated bot with message read/send access. Enter its
+  Feishu, Lark, Discord, Slack, WeChat, WeCom, DingTalk or QQ. Select a
+  platform in the settings grid. WeChat displays a QR code and checks
+  confirmation automatically. For other platforms, use a dedicated bot
+  with message read/send access. Enter its
   credentials, allowed sender and the chat ID where required, or pair WeChat
-  by QR. Select a session and confirm on this computer. Group replies are
+  by QR. Select a session or choose New session. Confirm on this computer.
+  Select a configured bot under My bots to change sessions or disconnect.
+  When editing, leave the secret empty to reuse it for the same app ID. Group replies are
   visible to everyone in that chat. Keep ViviPI running and send text from
   your phone. Use /status or /stop for that bot's own turn. Tool approvals
   stay on the desktop. Refresh to check status. Check platform permissions
-  and competing consumers if messages fail. Disable removes the encrypted
+  and competing consumers if messages fail. Disconnect removes the encrypted
   local binding, leaving running tasks intact. No public IM endpoint, VOS
   login or LAN listener is required. See Usage and API in IM bots.
+- Settings → Appearance → Language controls VOS hosts, IM bots, MiniSkydive
+  and the update dialog. Switching languages keeps unsaved settings in memory.
 - Settings → ViviPI → MiniSkydive opens the embedded console settings.
   Select an OpenAI Chat Completions vision provider and optionally VOS
   transcription. Allow screen recording, accessibility and microphone when

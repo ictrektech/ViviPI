@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { IMSettings } from "./IMSettings";
 import { useTranslation } from "react-i18next";
 import type {
   AppSettings,
@@ -63,6 +64,11 @@ export function SettingsPage() {
     window.addEventListener("focus", refresh);
     return () => window.removeEventListener("focus", refresh);
   }, []);
+  const [imOpen, setImOpen] = useState(false);
+  const language = i18n.resolvedLanguage || i18n.language;
+  useEffect(() => {
+    if (window.piDesktop?.invoke) void invoke(IPC.invoke.viviSettings, "locale", language).catch(() => {});
+  }, [language]);
   const tab = useAppStore((s) => s.settingsTab);
   const setSettingsTab = useAppStore((s) => s.setSettingsTab);
   const settingsAnchor = useAppStore((s) => s.settingsAnchor);
@@ -96,10 +102,11 @@ export function SettingsPage() {
   ) {
     seenSettingsTabNonce.current = settingsTabNonce;
     if (activeExtension) setActiveExtension(null);
+    if (imOpen) setImOpen(false);
   }
   const contentRef = useRef<HTMLDivElement>(null);
   const settingsSearchRef = useRef<HTMLInputElement>(null);
-  const destination = activeExtension ? `extension:${activeExtension.ref}` : `builtin:${tab}`;
+  const destination = imOpen ? "vivipi:im" : activeExtension ? `extension:${activeExtension.ref}` : `builtin:${tab}`;
 
   useLayoutEffect(() => {
     settingsSearchRef.current?.focus({ preventScroll: true });
@@ -265,9 +272,12 @@ export function SettingsPage() {
           {window.piDesktop?.invoke && <div className="settings-nav-group">
             <div className="settings-nav-group-label">ViviPI</div>
             {(["vos", "im", "mini", "update"] as const).map(page =>
-              <button type="button" key={page} className="settings-nav-item"
-                onClick={() => void invoke(IPC.invoke.viviSettings, page).catch(error => window.alert(error.message))}>
-                <span className="settings-nav-icon">{page === "vos" ? <IconServer /> : <IconMonitor />}</span>
+              <button type="button" key={page} className={cx("settings-nav-item", page === "im" && imOpen && "active")}
+                onClick={() => {
+                  if (page === "im") { setActiveExtension(null); setImOpen(true); return; }
+                  void invoke(IPC.invoke.viviSettings, page, language).catch(error => window.alert(error.message));
+                }}>
+                <span className="settings-nav-icon">{page === "im" ? <IconBot /> : page === "vos" ? <IconServer /> : <IconMonitor />}</span>
                 <span className="settings-nav-label">{page === "im" ? (i18n.language.startsWith("zh") ? "IM 机器人" : "IM bots") : page === "update" ? (i18n.language.startsWith("zh") ? "检查 ViviPI 更新" : "Check ViviPI updates") : page === "mini" ? "MiniSkydive" :
                   i18n.language.startsWith("zh") ? "VOS 主机" : "VOS hosts"}</span>
               </button>)}
@@ -283,9 +293,10 @@ export function SettingsPage() {
                 {items.map((item) => (
                   <button
                     key={item.id}
-                    className={cx("settings-nav-item", tab === item.id && "active")}
+                    className={cx("settings-nav-item", !imOpen && tab === item.id && "active")}
                     onClick={() => {
                       setActiveExtension(null);
+                      setImOpen(false);
                       setSettingsTab(item.id);
                     }}
                   >
@@ -313,7 +324,7 @@ export function SettingsPage() {
                   <button
                     key={entry.ref}
                     className={cx("settings-nav-item", activeExtension?.ref === entry.ref && "active")}
-                    onClick={() => setActiveExtension(entry)}
+                    onClick={() => { setImOpen(false); setActiveExtension(entry); }}
                   >
                     <span className="settings-nav-icon"><ExtensionIcon size={14} /></span>
                     <span className="settings-nav-label">{entry.label}</span>
@@ -335,6 +346,7 @@ export function SettingsPage() {
             and one line of orientation for destinations whose own content does
             not already start with a description.
           */}
+          {imOpen ? <IMSettings language={language} /> : <>
           <header className="settings-page-header">
             <span className="settings-page-icon" aria-hidden="true">
               {activeExtension
@@ -362,6 +374,7 @@ export function SettingsPage() {
           ) : <>
 
           <SettingsDestinationContent tab={tab} tabHidden={tabHidden} />
+          </>}
           </>}
 
           </div>

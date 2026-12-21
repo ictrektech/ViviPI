@@ -80,6 +80,11 @@ function filterCommands(
   }> = [];
   for (const command of commands) {
     if (skillsOnly && command.kind !== "skill") continue;
+    if (command.kind === "skill" && command.skillId?.startsWith("vivipi-vivi-")) {
+      const hit = fuzzyMatchCommand(query, command.title);
+      if (hit) matched.push({ command, match: hit, sortText: command.title });
+      continue;
+    }
     const byName = fuzzyMatchCommand(query, command.name);
     if (byName) {
       matched.push({ command, match: byName, sortText: command.name });

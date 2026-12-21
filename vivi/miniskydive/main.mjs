@@ -24,6 +24,18 @@ export function attachMini(wc, bridge, codeDir, blocked = () => false, providers
   return wc.loadFile(page);
 }
 
+let consoleLanguage;
+function setConsoleLanguage(zh) {
+  consoleLanguage = zh ? 'zh-CN' : 'en';
+  if (consoleWindow && !consoleWindow.isDestroyed()) {
+    void consoleWindow.webContents.executeJavaScript("document.documentElement.lang = " + JSON.stringify(consoleLanguage)).catch(() => {});
+  }
+}
+export function updateLocale(locale) {
+  setConsoleLanguage(locale.startsWith('zh'));
+  if (settingsWindow && !settingsWindow.isDestroyed()) settingsWindow.webContents.send('vivi:locale', locale);
+}
+
 export function showMini(bridge, codeDir, locale, providers) {
   if (settingsWindow) return settingsWindow.focus();
   settingsWindow = new BrowserWindow({ width: 760, height: 790, title: 'MiniSkydive',
@@ -41,6 +53,7 @@ function stop() {
 app.on('before-quit', stop);
 
 async function launch(config) {
+  setConsoleLanguage(config.zh);
   const nonce = randomUUID();
   const exe = join(base, 'runtime', 'MiniSkydive', mac ? 'MiniSkydive' : 'MiniSkydive.exe');
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
@@ -87,7 +100,7 @@ async function launch(config) {
     child.kill();
   });
   await win.loadURL('http://' + host + '/console');
-  if (!win.isDestroyed()) await wc.executeJavaScript(await readFile(join(base, 'draw.js'), 'utf8'));
+  if (!win.isDestroyed()) await wc.executeJavaScript('document.documentElement.lang = ' + JSON.stringify(consoleLanguage) + ';\n' + await readFile(join(base, 'draw.js'), 'utf8'));
   if (config.shortcuts && !win.isDestroyed()) {
     register('Alt+Space', () => win.isVisible() ? win.hide() : win.show());
     register('Control+Space', () => { void wc.executeJavaScript('document.getElementById("micBtn").click()'); });
@@ -178,7 +191,7 @@ ipcMain.handle('vivi:mini', async (event, action, input) => {
     const result = await dialog.showMessageBox({ type: 'warning', title: 'MiniSkydive',
       message: zh ? '允许 MiniSkydive 读取屏幕并执行任务？' : 'Allow MiniSkydive to read the screen and run tasks?',
       detail: [vision?.label || url.origin + ' · ' + input.llm.model, speech?.label || input.asr.mode,
-        input.agent.dry_run ? 'Dry run' : (zh ? '允许控制设备' : 'Device control enabled'),
+        input.agent.dry_run ? (zh ? '演练模式' : 'Dry run') : (zh ? '允许控制设备' : 'Device control enabled'),
         input.agent.allow_slow_bash ? 'Shell enabled' : '', input.llm.fallback_base_url].filter(Boolean).join('\n'),
       buttons: zh ? ['取消','启动'] : ['Cancel','Start'], defaultId: 0, cancelId: 0 });
     if (!result.response || event.sender.isDestroyed()) return false;

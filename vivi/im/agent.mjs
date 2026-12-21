@@ -62,5 +62,8 @@ export function createAgent(workspace, subscribe) {
       { sessionId: binding.session.id });
     return (await workspace.handle(req, randomUUID())).stopped;
   }
-  return { sessions, turn, stop };
+  async function create() {
+    return workspace.handle(request('POST', '/v1/sessions', { projectId: null }), randomUUID());
+  }
+  return { sessions, turn, stop, create };
 }

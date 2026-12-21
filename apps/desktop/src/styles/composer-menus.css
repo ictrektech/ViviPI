@@ -121,7 +121,7 @@
     Wide enough for a full model row plus six reasoning stops under the slider;
     narrower values ellipsized the "medium" label into "medi…".
   */
-  width: min(320px, calc(100vw - 24px));
+  width: min(500px, calc(100vw - 24px));
   padding: 6px;
   border-radius: var(--radius-lg);
 }
@@ -129,7 +129,7 @@
 /* With several sources the menu becomes two panes: a text-only source rail on
    the left and the selected source's models on the right. */
 .composer-model-thinking-menu.has-rail {
-  width: min(420px, calc(100vw - 24px));
+  width: min(700px, calc(100vw - 24px));
 }
 
 /* Rises from the trigger: a short lift and a near-imperceptible scale, so the
@@ -190,7 +190,7 @@
 }
 
 .composer-model-thinking-model {
-  max-width: 170px;
+  max-width: 245px;
   color: var(--ds-text-primary);
   font-weight: var(--font-weight-medium);
 }
@@ -359,12 +359,12 @@
 
 .composer-model-body[data-rail] {
   display: grid;
-  grid-template-columns: 116px minmax(0, 1fr);
+  grid-template-columns: minmax(120px, 26%) minmax(0, 1fr);
 }
 
 .composer-model-body[data-rail] .composer-model-list,
 .composer-model-body[data-rail] .composer-model-rail {
-  height: min(264px, calc(var(--model-pane-rows, 8) * 30px + 4px));
+  height: min(356px, 52vh, calc(var(--model-pane-rows, 8) * 54px + 10px));
   max-height: none;
 }
 
@@ -391,10 +391,13 @@
   display: flex;
   flex: 0 0 auto;
   min-width: 0;
-  height: 28px;
+  position: relative;
+  min-height: 32px;
+  height: auto;
+  padding-block: 6px;
   align-items: center;
   gap: 6px;
-  padding: 0 8px;
+  padding-inline: 8px;
   border-radius: var(--radius-2xs);
   color: var(--ds-text-muted);
   font-size: var(--text-sm);
@@ -423,33 +426,23 @@
   opacity: 0.38;
 }
 
-/* One hairline marker travels between sources instead of each item switching
-   its own state: the eye follows the move. Rows are 28px + a 2px gap. */
 .composer-model-rail-indicator {
   position: absolute;
-  top: 8px;
+  top: 50%;
   left: 0;
   width: 2px;
-  height: 12px;
+  height: 14px;
   border-radius: var(--radius-full);
-  background: var(--ds-text-primary);
-  transform: translateY(calc(var(--rail-index, 0) * 30px));
-  transition:
-    transform var(--motion-duration-normal) var(--motion-ease-out),
-    opacity var(--motion-duration-fast) var(--motion-ease-out);
-  pointer-events: none;
-}
-
-.composer-model-rail-indicator[data-hidden] {
-  opacity: 0;
+  background: currentColor;
+  transform: translateY(-50%);
 }
 
 .composer-model-rail-label {
   min-width: 0;
   flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
 }
 
 .composer-model-rail-count {
@@ -756,38 +749,36 @@
   font-weight: var(--font-weight-normal);
 }
 
-/*
-  One row per model, and it stays one row: the friendly name takes the space it
-  needs up to the row's trailing markers (provider, capability icons, context
-  window), and anything longer than that is truncated with an ellipsis instead
-  of wrapping the row onto a second line. The full name and the wire id remain
-  reachable as the button's title, so identity is still one hover away.
-*/
+.composer-model-thinking-menu .composer-model-option {
+  height: auto;
+  padding-block: 7px;
+  white-space: normal;
+}
 .composer-model-option-main {
   display: flex;
   min-width: 0;
   flex: 1;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  align-items: baseline;
-  gap: 2px 8px;
+  align-items: center;
+  gap: 10px;
 }
-
-/*
-  One label, never the wire id and a name together: the user's alias when the
-  binding carries one, the catalog's name otherwise. Which of the two is on
-  screen is visible in the label's own shape, and a long name wraps instead of
-  hiding the part that distinguishes two configured models. The wire id stays
-  the row's title.
-*/
-.composer-model-label {
+.composer-model-identity {
   min-width: 0;
-  flex: 0 1 auto;
-  max-width: 100%;
+  flex: 1;
+  text-align: left;
+  line-height: 1.45;
+}
+.composer-model-label {
   color: var(--ds-text-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.composer-model-path {
+  display: block;
+  color: var(--ds-text-muted);
+  font-size: var(--text-xs);
+  margin-top: 2px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* A name the user set is a label of its own, and reads as one: the catalog name
@@ -802,23 +793,37 @@
 
 .composer-model-option-meta {
   display: flex;
-  flex: 0 1 auto;
-  min-width: 0;
-  /* Pinned to the row's trailing edge: the provider, the capability icons and
-     the window are what a row shows on the right. The provider name gives way
-     first, so a long model name keeps its own space. */
+  flex: 0 0 auto;
   margin-left: auto;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
+  white-space: nowrap;
+}
+.composer-model-option-meta:has(.composer-model-option-provider) {
+  max-width: 38%;
+}
+.composer-model-option-meta .composer-model-option-provider {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: right;
+  line-height: 1.4;
 }
 
-/* The provider trailing a row is supporting text on a shared line: it yields
-   width before the model name and never wraps the row. */
-.composer-model-option-meta > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+@media (max-width: 540px) {
+  .composer-model-option-main {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 3px;
+  }
+  .composer-model-option-meta {
+    margin-left: 0;
+  }
+  .composer-model-option-meta:has(.composer-model-option-provider) {
+    max-width: 100%;
+  }
+  .composer-model-option-meta .composer-model-option-provider {
+    text-align: left;
+  }
 }
 
 /* Capability markers are icons, not words: a row carries up to two of them, and

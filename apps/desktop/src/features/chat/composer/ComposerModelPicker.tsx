@@ -64,6 +64,7 @@ export function ComposerModelPicker({
     commitThinkingLevel,
     onMenuKeyDown,
   } = controller;
+  const chipLabel = modelLabel === selectedModelId ? modelLabel.split("/").pop() || modelLabel : modelLabel;
   const fastSuffix = fastMode ? ` · ${t("chat.fastModeBadge")}` : "";
 
   return (
@@ -100,7 +101,7 @@ export function ComposerModelPicker({
           <span className="composer-model-thinking-icon" aria-hidden="true">
             <IconBot size={14} />
           </span>
-          <span className="composer-model-thinking-model">{modelLabel}</span>
+          <span className="composer-model-thinking-model">{chipLabel}</span>
           {thinkingLevel !== "off" ? (
             <span className="composer-model-thinking-level">{thinkingLabel}</span>
           ) : null}

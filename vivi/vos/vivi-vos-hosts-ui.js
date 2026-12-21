@@ -1,4 +1,4 @@
-const chinese = window.viviVos.chinese;
+let chinese = window.viviVos.chinese;
 document.documentElement.lang = chinese ? 'zh-CN' : 'en';
 const t = (en, zh) => chinese ? zh : en;
 const byId = (id) => document.getElementById(id);
@@ -7,27 +7,41 @@ const filter = byId('filter');
 const notice = byId('notice');
 const list = byId('hosts');
 const save = byId('save-button');
-for (const [id, en, zh] of [
-  ['title', 'VOS hosts', 'VOS 主机'], ['add-title', 'Add or update a host', '添加或更新主机'],
-  ['address-label', 'IP address or HTTPS URL', 'IP 地址或 HTTPS URL'], ['name-label', 'Name', '名称'],
-  ['user-label', 'VOS username', 'VOS 用户名'], ['password-label', 'VOS password', 'VOS 密码'],
-  ['web-label', 'HTTPS port for VOS and models', 'VOS 网页与模型端口（HTTPS）'],
-  ['port-help','Use 1180 or its external mapping. SSH and internal HTTP are optional.', '默认 1180，远程填映射到 1180 的外部端口。无需开放 SSH 或内部 HTTP。'],
-  ['ports-label','Optional diagnostics', '可选诊断端口'],
-  ['ssh-auth-label','SSH authentication','SSH 认证方式'],
-  ['ssh-none','Connect later','稍后连接'], ['ssh-pass','Password','密码'], ['ssh-key','Private key','私钥'],
-  ['remember-label','Remember SSH access on this device','在本机记住 SSH 认证信息'],
-  ['ssh-label','SSH port','SSH 端口'], ['ssh-user-label','SSH user','SSH 账号'],
-  ['debug-label','Internal HTTP port','内部 HTTP 调试端口'],
-  ['tls-label', 'Custom VOS certificate', '自定义 VOS 证书'], ['pin-label', 'Certificate SHA-256 fingerprint', '证书 SHA-256 指纹'],
-  ['save-button', 'Connect', '连接'], ['hosts-title', 'Connected hosts', '已配置的主机'],
-  ['filter-label', 'Find a host, app, or model', '查找主机、应用或模型'],
-]) byId(id).textContent = t(en, zh);
+function translatePanel() {
+  for (const [id, en, zh] of [
+    ['title', 'VOS hosts', 'VOS 主机'], ['add-title', 'Add or update a host', '添加或更新主机'],
+    ['address-label', 'IP address or HTTPS URL', 'IP 地址或 HTTPS URL'], ['name-label', 'Name', '名称'],
+    ['user-label', 'VOS username', 'VOS 用户名'], ['password-label', 'VOS password', 'VOS 密码'],
+    ['web-label', 'HTTPS port for VOS and models', 'VOS 网页与模型端口（HTTPS）'],
+    ['port-help','Use 1180 or its external mapping. SSH and internal HTTP are optional.', '默认 1180，远程填映射到 1180 的外部端口。无需开放 SSH 或内部 HTTP。'],
+    ['ports-label','Optional diagnostics', '可选诊断端口'],
+    ['ssh-auth-label','SSH authentication','SSH 认证方式'],
+    ['ssh-none','Connect later','稍后连接'], ['ssh-pass','Password','密码'], ['ssh-key','Private key','私钥'],
+    ['remember-label','Remember SSH access on this device','在本机记住 SSH 认证信息'],
+    ['ssh-label','SSH port','SSH 端口'], ['ssh-user-label','SSH user','SSH 账号'],
+    ['debug-label','Internal HTTP port','内部 HTTP 调试端口'],
+    ['tls-label', 'Custom VOS certificate', '自定义 VOS 证书'], ['pin-label', 'Certificate SHA-256 fingerprint', '证书 SHA-256 指纹'],
+    ['save-button', 'Connect', '连接'], ['hosts-title', 'Connected hosts', '已配置的主机'],
+    ['filter-label', 'Find a host, app, or model', '查找主机、应用或模型'],
+  ]) byId(id).textContent = t(en, zh);
+
+}
+translatePanel();
+window.viviVos.onLocale(value => {
+  chinese = value;
+  document.documentElement.lang = value ? 'zh-CN' : 'en';
+  translatePanel();
+  chooseKey.textContent = t('Choose private key file…', '选择私钥文件…');
+  byId('cancel-edit').textContent = t('Cancel edit', '取消编辑');
+  byId('key-name').textContent = selectedKey?.name || t('No file selected', '尚未选择文件');
+  byId('secret-label').textContent = form.elements.sshAuth.value === 'key' ? t('Key passphrase (optional)','私钥口令（可选）') : t('SSH password','SSH 密码');
+  render();
+});
 
 let hosts = [];
 const status = new Map();
 const tasks = new Map();
-const locale = chinese ? 'zh-CN' : 'en';
+
 const request = (command, payload) => window.viviVos.request(command, payload);
 
 function friendlyError(error) {
@@ -50,7 +64,7 @@ function friendlyError(error) {
 
 function localized(value, fallback) {
   if (typeof value === 'string') return value;
-  return value?.[locale] || value?.en || Object.values(value || {}).find((label) => typeof label === 'string') || fallback;
+  return value?.[document.documentElement.lang] || value?.en || Object.values(value || {}).find((label) => typeof label === 'string') || fallback;
 }
 
 function element(tag, content, className) {

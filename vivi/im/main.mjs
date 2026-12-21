@@ -1,6 +1,5 @@
-import { app, BrowserWindow, dialog, ipcMain, safeStorage } from 'electron';
+import { app, dialog, safeStorage } from 'electron';
 import { join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { botChannels, validateBotSettings } from './settings.mjs';
 import { botTransports } from './bot-transports.mjs';
@@ -13,9 +12,7 @@ const bots = new Map();
 const transports = { ...botTransports, ...socketBots, wechat };
 const folder = join(app.getPath('userData'), 'im-bots');
 const file = channel => join(folder, channel + '.bin');
-const page = fileURLToPath(new URL('./index.html', import.meta.url));
-const zh = app.getLocale().startsWith('zh');
-let win, agent, render, confirming = false;
+let agent, render, confirming = false;
 function persist(record) {
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   const path = file(record.channel);
@@ -41,7 +38,7 @@ export function attachIM(workspace, subscribe, qr) {
   }
   app.once('before-quit', () => { for (const bot of bots.values()) bot.runner?.close(); });
 }
-async function request(command, input) {
+async function request(win, command, input, zh) {
   if (!agent) return { error: 'startup' };
   if (command === 'list') return {
     sessions: await agent.sessions(),
@@ -52,18 +49,32 @@ async function request(command, input) {
         status: bot ? bot.runner?.status ?? 'locked' : 'off' };
     }),
   };
+  if (command === 'create') return agent.create();
   if (command === 'qr') return startWechatLogin('desktop', render);
   if (command === 'poll') return pollWechatLogin('desktop', input.id, input.code);
   const { channel } = input;
   if (!botChannels.includes(channel) || confirming) return { error: 'invalid' };
   if (command === 'disable') {
+    confirming = true;
+    try {
+      const { response } = await dialog.showMessageBox(win, {
+        type: 'warning', buttons: zh ? ['取消','解除绑定'] : ['Cancel','Disconnect'],
+        defaultId: 0, cancelId: 0, message: zh ? '解除绑定并删除本机凭据？' : 'Disconnect and remove local credentials?',
+        detail: [channel, bots.get(channel)?.record?.session.title].filter(Boolean).join(' · '),
+      });
+      if (response !== 1) return { cancelled: true };
+    } finally { confirming = false; }
     rmSync(file(channel), { force: true });
     bots.get(channel)?.runner?.close();
     bots.delete(channel);
     return {};
   }
   if (command !== 'enable' || !safeStorage.isEncryptionAvailable()) return { error: 'locked' };
-  const settings = validateBotSettings({ ...input, enabled: true }, {}, channel,
+  const previous = bots.get(channel)?.record?.settings;
+  if (input.token === '' && previous && channel !== 'wechat' && previous.appId !== (input.appId || undefined)) {
+    return { error: 'secret' };
+  }
+  const settings = validateBotSettings({ ...input, enabled: true }, previous ?? {}, channel,
     wechatCredentials('desktop', input.pairing));
   if (!settings) return { error: 'invalid' };
   confirming = true;
@@ -76,7 +87,7 @@ async function request(command, input) {
         'Allow this sender to control the local session? Chat members can see replies.',
       detail: [channel, settings.appId, settings.sender, settings.chat, session.project, session.title, session.id].filter(Boolean).join('\n'),
     });
-    if (response !== 1) return {};
+    if (response !== 1) return { cancelled: true };
     const since = Date.now();
     const record = { channel, session, settings, since, cursor: initialCursor(channel, since), seen: [] };
     persist(record);
@@ -84,20 +95,8 @@ async function request(command, input) {
     return {};
   } finally { confirming = false; }
 }
-ipcMain.handle('vivi:im', async (event, command, input) => {
-  if (!win || event.sender !== win.webContents || event.senderFrame !== event.sender.mainFrame ||
-      event.senderFrame.url !== pathToFileURL(page).href) return { error: 'invalid' };
-  try { return await request(command, input); } catch { return { error: 'failed' }; }
-});
-export function showIM() {
-  if (win) return win.focus();
-  win = new BrowserWindow({ width: 680, height: 780, autoHideMenuBar: true, webPreferences: {
-    preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)),
-    sandbox: true, contextIsolation: true, nodeIntegration: false,
-    additionalArguments: [zh ? '--vivi-language=zh' : '--vivi-language=en'],
-  } });
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  win.webContents.on('will-navigate', event => event.preventDefault());
-  win.on('closed', () => { win = undefined; });
-  void win.loadFile(page);
+
+export async function requestIM(win, command, input, zh) {
+  try { return await request(win, command, input ?? {}, zh); }
+  catch { return { error: 'failed' }; }
 }

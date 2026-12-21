@@ -10,7 +10,23 @@ credentials only for local execution. External services use their own models.
 Acceptance requires simultaneous hosts, offline startup, removal, model routing,
 slash-menu app skills and native permission/worker checks on both platforms.
 
+## Settings and selection
+
+Use the renderer language for VOS, IM, MiniSkydive and update prompts.
+Keep the full routing ID for model selection and search. Show the name or
+alias above the complete path and wrap both without clipping capabilities.
+VOS slash suggestions and inserted chips use the localized app and host
+names. Disambiguate duplicate hosts only when necessary. Keep hashed
+identifiers internal to invocation. Public API contracts are unchanged.
+
 ## Desktop IM
+
+Show the platform list inline with existing settings. Selecting WeChat
+requests a QR code and automatically polls until confirmation, expiry or
+a verification challenge. Ignore old responses after navigation. Allow
+creation of a local session without leaving setup. Never send stored
+secrets to the renderer. Confirm disconnect before removing credentials.
+
 
 Each channel binds one authorized sender and a writable local session.
 The desktop connects directly to the provider. Persist credentials and

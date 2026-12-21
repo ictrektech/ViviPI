@@ -30,3 +30,33 @@
   };
   svg.onlostpointercapture = () => { path = undefined; };
 })();
+
+// Keep the console controls localized without translating model or user text.
+(() => {
+  const translations = {
+    '🪂 MiniSkydive Console':'🪂 MiniSkydive 控制台', 'Target:':'目标设备', 'Auto (Host Desktop)':'自动（本机桌面）',
+    '📱 Android Phone (ADB)':'📱 安卓手机（ADB）', '🪟 Windows Desktop':'🪟 Windows 桌面', '🍎 macOS Desktop':'🍎 macOS 桌面',
+    'Auto ADB Device':'自动选择 ADB 设备', 'ADB Device Serial':'ADB 设备序列号', 'Refresh ADB devices':'刷新 ADB 设备',
+    '🎙 Start Voice':'🎙 开始语音', '🎙 Listening (Click to Mute)':'🎙 正在收听（点击静音）', '■ Stop (Esc)':'■ 停止（Esc）',
+    Send:'发送', Draw:'画笔', Done:'完成', 'Speak or type command (Esc to interrupt)...':'说出或输入指令（按 Esc 中断）',
+    CONNECTING:'正在连接', RECONNECTING:'正在重连', LISTENING:'正在收听', PAUSED:'已暂停', WORKING:'正在执行',
+    THINKING:'正在思考', ACTION:'正在操作', IDLE:'空闲', READY:'就绪', SPEAKING:'正在说话', STOPPED:'已停止',
+  };
+  const english = Object.fromEntries(Object.entries(translations).map(([a,b])=>[b,a]));
+  const update = () => {
+    const dict = document.documentElement.lang.startsWith('zh') ? translations : english;
+    for (const el of document.querySelectorAll('.brand>span:first-child,.controls label,.controls button,.controls option[value=""],#targetSelect option,#sendBtn,#statusText')) {
+      if (Object.hasOwn(dict,el.textContent)) el.textContent = dict[el.textContent];
+    }
+    for (const el of document.querySelectorAll('#serialSelect,#refreshDevBtn,#promptInput')) {
+      for (const attr of ['placeholder','title']) {
+        const value = el.getAttribute(attr);
+        if (Object.hasOwn(dict,value)) el.setAttribute(attr,dict[value]);
+      }
+    }
+  };
+  const observer = new MutationObserver(update);
+  observer.observe(document.querySelector('header'),{childList:true,subtree:true,characterData:true});
+  observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  update();
+})();

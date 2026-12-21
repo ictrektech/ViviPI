@@ -87,15 +87,15 @@ export function ComposerAutocomplete({
   const renderRow = (item: CompletionItem, index: number) => {
     const active = index === ac.highlight;
     const rowClass = `composer-plus-item composer-ac-item ${active ? "kb-active" : ""}`;
-    const commonProps = {
-      key:
+    const rowKey =
         item.kind === "command"
           ? `c:${item.command.kind}:${item.command.name}`
           : item.kind === "agent"
             ? `a:${item.agent.name}`
             : item.kind === "plugin"
               ? `pl:${item.pluginId}:${index}`
-              : `p:${item.entry.path}`,
+              : `p:${item.entry.path}`;
+    const commonProps = {
       type: "button" as const,
       role: "option" as const,
       "aria-selected": active,
@@ -108,9 +108,17 @@ export function ComposerAutocomplete({
       },
       onMouseMove: () => ac.setHighlight(index),
     };
+    if (item.kind === "command" && item.command.kind === "skill" && item.command.skillId?.startsWith("vivipi-vivi-")) {
+      return (
+        <button key={rowKey} {...commonProps} title={item.command.title}>
+          <span className="composer-ac-icon"><CommandIcon kind="skill" /></span>
+          <span className="composer-ac-name vos-app-label">{item.command.title}</span>
+        </button>
+      );
+    }
     if (item.kind === "command") {
       return (
-        <button {...commonProps}>
+        <button key={rowKey} {...commonProps}>
           <span className="composer-ac-icon">
             <CommandIcon kind={item.command.kind} />
           </span>
@@ -131,7 +139,7 @@ export function ComposerAutocomplete({
     }
     if (item.kind === "agent") {
       return (
-        <button {...commonProps} aria-label={`@${item.agent.name}`} title={item.agent.description}>
+        <button key={rowKey} {...commonProps} aria-label={`@${item.agent.name}`} title={item.agent.description}>
           <span className="composer-ac-icon">
             <IconBot size={14} />
           </span>
@@ -146,7 +154,7 @@ export function ComposerAutocomplete({
     }
     if (item.kind === "plugin") {
       return (
-        <button {...commonProps} title={item.row.detail}>
+        <button key={rowKey} {...commonProps} title={item.row.detail}>
           <span className="composer-ac-icon">
             <IconPlug size={14} />
           </span>
@@ -160,7 +168,7 @@ export function ComposerAutocomplete({
     const displayName = `${name}${isDir ? "/" : ""}`;
     const option = (
       <button
-        {...commonProps}
+        key={rowKey} {...commonProps}
         aria-label={item.entry.path}
         title={item.entry.path}
       >
@@ -174,7 +182,7 @@ export function ComposerAutocomplete({
     if (item.directoryAction !== "select-or-browse") return option;
     const browseLabel = t("chat.browseDirectory", { name: item.entry.path });
     return (
-      <div key={commonProps.key} className="composer-ac-directory">
+      <div key={rowKey} className="composer-ac-directory">
         {option}
         <Button type="button" variant="ghost" className="composer-ac-browse" tabIndex={-1}
           title={browseLabel} aria-label={browseLabel}

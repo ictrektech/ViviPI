@@ -88,11 +88,19 @@ export function registerAppIpc({
     };
   });
 
-  handle(IPC.invoke.viviSettings, async (page: unknown) => {
+  handleWithEvent(IPC.invoke.viviSettings, async (event, page: unknown, language: unknown, command: unknown, input: unknown) => {
+    registrar.assertMainWindowSender(event);
+    const locale = typeof language === "string" && language.length < 32 ? language : app.getLocale();
     const { desktop, desktopIM } = await import("../vivipi");
-    if (page === "im") return (await desktopIM()).showIM();
+    if (page === "im") {
+      const win = BrowserWindow.fromWebContents(event.sender);
+      if (!win || typeof command !== "string") throw new Error("Invalid IM request");
+      return (await desktopIM()).requestIM(win, command, input, locale.startsWith("zh"));
+    }
     const integration = await desktop();
-    if (page === "update") return integration.checkUpdates(app.getLocale());
+    integration.setLocale(locale);
+    if (page === "locale") return;
+    if (page === "update") return integration.checkUpdates(locale);
     if (page === "vos") return integration.showVosHosts();
     if (page === "mini") return integration.showMiniSkydive();
     throw new Error("Unknown ViviPI settings page");

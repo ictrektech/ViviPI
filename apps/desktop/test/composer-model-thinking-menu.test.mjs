@@ -24,20 +24,16 @@ test("Composer uses one searchable model menu with a source rail", () => {
   assert.match(listSource, /onClick=\{\(\) => selectSection\(section\.id\)\}/);
   assert.match(modelMenuSource, /showSectionRail: sections\.length > 1/);
   assert.match(modelMenuSource, /searching\s*\? filteredModelGroups/);
-  assert.match(stylesSource, /\.composer-model-body\[data-rail\] \{[^}]*grid-template-columns: 116px minmax\(0, 1fr\)/);
+  assert.match(stylesSource, /\.composer-model-body\[data-rail\] \{[^}]*grid-template-columns: minmax\(120px, 26%\) minmax\(0, 1fr\)/);
   // Switching sources never resizes the menu under the pointer.
   assert.match(modelMenuSource, /const paneRows = Math\.max\(/);
-  assert.match(stylesSource, /\.composer-model-body\[data-rail\] \.composer-model-list,[\s\S]*?height: min\(264px, calc\(var\(--model-pane-rows, 8\) \* 30px \+ 4px\)\)/);
+  assert.match(stylesSource, /\.composer-model-body\[data-rail\] \.composer-model-list,[\s\S]*?height: min\(356px, 52vh, calc\(var\(--model-pane-rows, 8\) \* 54px \+ 10px\)\)/);
 });
 
 test("the source rail and pane move with the selection instead of snapping", () => {
-  // One marker travels between rail items; its step matches the 28px row
-  // plus the 2px gap, and it fades out while search releases the rail.
-  assert.match(listSource, /className="composer-model-rail-indicator"/);
-  assert.match(listSource, /data-hidden=\{railIndex < 0 \? "true" : undefined\}/);
-  assert.match(stylesSource, /\.composer-model-rail-item \{[^}]*height: 28px;/);
-  assert.match(stylesSource, /\.composer-model-rail \{[^}]*gap: 2px;/);
-  assert.match(stylesSource, /transform: translateY\(calc\(var\(--rail-index, 0\) \* 30px\)\)/);
+  assert.match(listSource, /current && <span className="composer-model-rail-indicator"/);
+  assert.match(stylesSource, /\.composer-model-rail-label \{[^}]*overflow-wrap: anywhere;/);
+  assert.doesNotMatch(stylesSource, /var\(--rail-index/);
   // The pane is keyed by source and slides in from the side the rail moved
   // toward; the first render after opening does not animate.
   assert.match(listSource, /key=\{activeSection \?\? "search"\}/);
@@ -140,7 +136,7 @@ test("the combined chip and menu meet the compact accessible visual contract", (
   assert.match(composerSource, /event\.key === "Escape"/);
   assert.match(stylesSource, /\.composer-model-thinking-menu\s*\{[\s\S]*?position:\s*fixed;/);
   assert.match(stylesSource, /\.composer-model-thinking-menu\s*\{[\s\S]*?top:\s*0;/);
-  assert.match(stylesSource, /\.composer-model-thinking-menu\s*\{[\s\S]*?width:\s*min\(320px,\s*calc\(100vw - 24px\)\)/);
+  assert.match(stylesSource, /\.composer-model-thinking-menu\s*\{[\s\S]*?width:\s*min\(500px,\s*calc\(100vw - 24px\)\)/);
   // The glyph is the collapsed-only form of the trigger: at full width the
   // model name already identifies the control.
   assert.match(stylesSource, /\.composer-model-thinking-icon\s*\{[\s\S]*?display:\s*none;/);
@@ -194,35 +190,11 @@ test("reasoning projection uses the selected exact catalog row and binding", asy
   assert.match(source, /sameComposerModelId\(candidate\.id, modelId\)/);
 });
 
-test("a model row stays on one line and truncates a name that outgrows it", () => {
-  // The label and the row's trailing markers (provider, capability icons,
-  // context window) share one line, with the markers pinned to the trailing
-  // edge. The row never wraps: a name longer than the space left for it is
-  // truncated with an ellipsis, and its wire id stays the row's title.
-  assert.match(
-    stylesSource,
-    /\.composer-model-option-main\s*\{[^}]*flex-direction:\s*row;/,
-  );
-  assert.match(
-    stylesSource,
-    /\.composer-model-option-main\s*\{[^}]*flex-wrap:\s*nowrap;/,
-  );
-  assert.match(
-    stylesSource,
-    /\.composer-model-option-meta\s*\{[^}]*margin-left:\s*auto;/,
-  );
-  assert.match(
-    stylesSource,
-    /\.composer-model-label\s*\{[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;[^}]*white-space:\s*nowrap;/,
-  );
-  // The provider trailing a row yields width before the model name, so a long
-  // name keeps its own space on the shared line.
-  assert.match(
-    stylesSource,
-    /\.composer-model-option-meta\s*\{[^}]*flex:\s*0 1 auto;/,
-  );
-  assert.doesNotMatch(stylesSource, /\.composer-model-full-id/);
-  assert.doesNotMatch(stylesSource, /\.composer-model-display-name/);
+test("model rows show the leaf, complete path and unsqueezed capability indicators", () => {
+  assert.match(listSource, /composer-model-path">\{model.modelId\}/);
+  assert.match(stylesSource, /\.composer-model-label\s*\{[^}]*overflow-wrap:\s*anywhere;[^}]*white-space:\s*normal;/);
+  assert.match(stylesSource, /\.composer-model-path\s*\{[^}]*overflow-wrap:\s*anywhere;/);
+  assert.match(stylesSource, /\.composer-model-option-meta\s*\{[^}]*flex:\s*0 0 auto;/);
 });
 
 test("an alias is told apart from the catalog name, and capabilities are icons", () => {
