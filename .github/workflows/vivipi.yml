@@ -131,4 +131,9 @@ jobs:
           version="${GITHUB_REF_NAME#vivipi-v}"
           bash scripts/verify-vivipi-macos.sh "$version"
           node scripts/verify-vivipi.mjs "$version"
-          gh release create "v$version" --target "$GITHUB_SHA" --title "ViviPI v$version" --latest --notes 'ViviPI for macOS (signed and notarized) and Windows x64 (unsigned installer). See README for permissions and compatibility.' dist/ViviPI-*
+          node scripts/vivipi-feed.mjs "$version"
+          gh release create "v$version" --target "$GITHUB_SHA" --title "ViviPI v$version" --latest --notes 'ViviPI for macOS (signed and notarized) and Windows x64 (unsigned installer). See README for permissions and compatibility.' dist/ViviPI-* dist/latest-mac.yml dist/latest.yml
+          gh release download "v$version" -D "$RUNNER_TEMP/published-feeds" -p latest-mac.yml -p latest.yml
+          for feed in latest-mac.yml latest.yml; do
+            cmp "dist/$feed" "$RUNNER_TEMP/published-feeds/$feed"
+          done
