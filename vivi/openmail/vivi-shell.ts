@@ -4,6 +4,11 @@ import { join } from 'node:path'
 export { clipboard, dialog, nativeTheme, shell, systemPreferences, safeStorage, net, session,
   Menu, Tray, nativeImage, screen, Notification, powerMonitor, globalShortcut } from 'electron'
 export const directory = join(host.getPath('userData'), 'OpenMail')
+let networkBlocked = () => false
+export function setNetworkPolicy(check) { networkBlocked = check }
+export function checkNetwork() {
+  if (networkBlocked()) throw Error('Network access disabled')
+}
 export const handlers = new Map()
 export const ipcMain = { handle(name, fn) { handlers.set(name, fn) } }
 export let current: Window | null = null
@@ -12,6 +17,7 @@ export function attach(win: Window) {
   win.once('closed', () => { if (current === win) current = null })
   for (const [name, fn] of handlers) {
     win.webContents.ipc.handle(name, (event, ...args) => {
+      checkNetwork()
       if (event.senderFrame !== win.webContents.mainFrame) throw Error('Invalid mail frame')
       if (name === 'app:quitAndInstall' || name === 'app:checkForUpdates')
         throw Error('OpenMail is updated with the desktop client')

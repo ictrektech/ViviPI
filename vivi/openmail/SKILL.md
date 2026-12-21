@@ -11,7 +11,7 @@ Pipe UTF-8 JSON on stdin to this command (use curl.exe on Windows). Do not read 
 
 Send {"action":"help"} for supported operations. Use {"action":"accounts:list"} to choose the exact account.
 Read with {"action":"messages:list","args":[{"accountId":"ID","limit":20}]} or {"action":"messages:get","args":["ID",123,"inbox"]}.
-Use {"action":"mailboxes:list","args":["ID"]} and {"action":"sync:trigger","args":["ID"]} as needed.
+Use {"action":"mailboxes:list","args":[]} and {"action":"sync:trigger","args":["ID"]} as needed.
 Account test/add: {"action":"accounts:add","args":[{"email":"user@ictrek.com"}]} or accounts:test.
 Use accounts:updatePassword [id], accounts:remove [id], accounts:setLabel [id,label], accounts:reorder [[id,...]].
 Never ask for or transmit passwords. The user enters them in OpenMail. For an unknown domain supply provider "custom", imap and smtp objects with host, numeric port and encryption "ssl" or "starttls".

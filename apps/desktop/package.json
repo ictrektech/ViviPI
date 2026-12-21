@@ -180,6 +180,7 @@
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
       "extendInfo": {
+        "NSContactsUsageDescription": "OpenMail uses Contacts to suggest recipients when you enable contact import. / 启用通讯录导入后，邮箱会使用联系人信息建议收件人。",
         "NSLocalNetworkUsageDescription": "ViviPI needs local network access so agents can reach OpenAI-compatible providers, Ollama, and other AI endpoints running on your LAN. / ViviPI 需要本地网络访问权限，以便助手请求同一局域网中的 OpenAI 兼容服务、Ollama 等本地 AI 端点。",
         "NSMicrophoneUsageDescription": "ViviPI uses the microphone for Live voice calls and authorized plugin audio access. / ViviPI 使用麦克风进行实时语音通话，以及你已授权的插件音频访问。",
         "NSBonjourServices": [

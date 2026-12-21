@@ -4,7 +4,16 @@ import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 let runtime, locale;
-const load = () => runtime ??= createRequire(import.meta.url)('./runtime/out/main/index.js');
+let policy = () => false;
+export function setNetworkPolicy(check) {
+  policy = check;
+  runtime?.applyPolicy(check);
+}
+function load() {
+  runtime ??= createRequire(import.meta.url)('./runtime/out/main/index.js');
+  runtime.applyPolicy(policy);
+  return runtime;
+}
 export const owns = win => runtime?.owns(win) ?? false;
 export function updateLocale(value) {
   if (typeof value !== 'string') return;

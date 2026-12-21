@@ -1,7 +1,7 @@
 import { app, BrowserWindow, shell } from 'electron'
 import { join } from 'node:path'
 import { mkdir } from 'node:fs/promises'
-import { attach, current, directory, handlers } from './vivi-shell'
+import { checkNetwork, setNetworkPolicy, attach, current, directory, handlers } from './vivi-shell'
 import { initDb, closeDb } from './db'
 import { initSettings, setUiLanguage } from './settings-store'
 import { registerIpcHandlers } from './ipc'
@@ -10,7 +10,15 @@ import { initPendingArchive } from './pending-archive'
 import { startScheduler, stopScheduler } from './sync-scheduler'
 import { dispatch, bindPreview, translatePreview } from './agent'
 
-let started, opening, language
+let started, opening, language, syncing = false
+export function applyPolicy(check) {
+  setNetworkPolicy(check)
+  if (started && check()) {
+    syncing = false
+    stopScheduler()
+    current?.destroy()
+  }
+}
 async function start() {
   await mkdir(directory,{recursive:true,mode:0o700})
   initDb()
@@ -18,7 +26,6 @@ async function start() {
   initPermissionConsent(join(directory,'permission-consent.json'))
   registerIpcHandlers()
   initPendingArchive()
-  startScheduler()
   app.once('will-quit', () => { stopScheduler(); closeDb() })
 }
 async function create() {
@@ -57,9 +64,13 @@ export function updateLocale(locale?: string) {
   return languageQueue
 }
 export async function show(locale?: string) {
-  await (started ??= start())
+  checkNetwork()
+  await (started ??= start().catch(error => { started = null; throw error }))
+  checkNetwork()
+  if (!syncing) { startScheduler(); syncing = true }
   await updateLocale(locale)
   const win = await (opening ?? (current || (opening = create().finally(()=>{opening=null}))))
+  checkNetwork()
   if (win.isMinimized()) win.restore()
   win.show()
   win.focus()

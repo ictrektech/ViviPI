@@ -21,6 +21,16 @@ def patch(file, old, new):
 
 version = subprocess.check_output(['node','-p',"require('electron/package.json').version"],cwd=desktop,text=True).strip()
 if not os.environ.get('VIVI_MAIL_DEV'):
+    # Upstream pins an ABI table older than all three host Electron majors.
+    lock_path = root/'package-lock.json'
+    lock = json.loads(lock_path.read_text(encoding='utf8'))
+    abi = lock['packages']['node_modules/node-abi']
+    if abi['version'] != '4.28.0':
+        raise RuntimeError('Review the OpenMail Electron ABI pin')
+    abi.update(version='4.45.0',
+               resolved='https://registry.npmjs.org/node-abi/-/node-abi-4.45.0.tgz',
+               integrity='sha512-kg6gYHoM3asqVgzjneZMQkNaTAfOqa6RY1GoRbyjRAa1isp7bonxDff3J7doGWy+zU48GqqvUT/h0YG+9QsKbw==')
+    lock_path.write_text(json.dumps(lock),encoding='utf8')
     run(npm,'ci','--ignore-scripts','--no-audit','--no-fund')
 for p in (root/'src/main').rglob('*.ts'):
     s = p.read_text(encoding='utf8')
@@ -29,6 +39,12 @@ for p in (root/'src/main').rglob('*.ts'):
         patch(p, "from 'electron'",f"from '{prefix}vivi-shell'")
 for name in ['index.ts','vivi-shell.ts','agent.ts']:
     shutil.copy(here/name, root/'src/main'/name)
+patch('src/main/permission-gate.ts', "  if (!supports('localNetwork')) return task()", '''  checkNetwork()
+  const original = task
+  task = () => { checkNetwork(); return original() }
+  if (!supports('localNetwork')) return task()''')
+with (root/'src/main/permission-gate.ts').open('a',encoding='utf8') as f:
+    f.write("\nimport { checkNetwork } from './vivi-shell'\n")
 patch('src/shared/providers.generated.ts', "labelKey: 'accounts.providerAliyunEnt',\n    group: 'china',\n    domains: []",
       "labelKey: 'accounts.providerAliyunEnt',\n    group: 'china',\n    domains: ['ictrek.com']")
 patch('src/preload/index.ts',"import { electronAPI } from '@electron-toolkit/preload'",'')
