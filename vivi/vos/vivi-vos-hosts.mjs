@@ -21,6 +21,8 @@ const instances = new Map();
 const contexts = new Map();
 let uiLocale = app.getLocale();
 export function setLocale(locale) {
+  mailLocale = locale;
+  mailModule?.updateLocale(locale);
   if (uiLocale === locale) return;
   uiLocale = locale;
   if (manager && !manager.isDestroyed()) manager.webContents.send('vivi:locale', locale);
@@ -56,6 +58,18 @@ async function approveSkill(host, id, operation) {
 }
 
 let agentSkills;
+let mailModule;
+let mailLocale = app.getLocale();
+async function loadMail() {
+  const directory = path.resolve(moduleDir,'../openmail');
+  mailModule ??= await import(pathToFileURL(path.join(directory, 'bridge.mjs')).href);
+  mailModule.updateLocale(mailLocale);
+  return mailModule;
+}
+export async function showOpenMail(locale) {
+  if (typeof locale === 'string') mailLocale = locale;
+  return (await loadMail()).show(mailLocale);
+}
 const ssh = sshSessions(refreshSkills);
 app.once('before-quit', () => ssh.close());
 async function approveSsh(host, command) {
@@ -76,6 +90,7 @@ async function setupSkills() {
   const root = path.join(app.getPath('userData'), 'agent');
   const reimbursement = path.join(moduleDir,'reimbursement');
   agentSkills = await startAgentSkills({
+    mail: (await loadMail()).mailBridge(),
     root, reimbursement, request:schedulerRequest, hosts: loadHosts, ssh, approveSsh,
     async call(host, route, options) {
       return client(host, route, { ...options, token: await platformToken(host) });
@@ -526,7 +541,7 @@ export async function showMiniSkydive() {
 export async function documents() {
   if (!agentSkills) return [];
   const files = await fs.readdir(agentSkills.dir);
-  return (await Promise.all(files.filter(name => /^(?:reimbursement|vivi-[a-z0-9-]+-[a-f0-9]{12})$/.test(name)).map(async slug => {
+  return (await Promise.all(files.filter(name => /^(?:reimbursement|openmail|vivi-[a-z0-9-]+-[a-f0-9]{12})$/.test(name)).map(async slug => {
     const file = path.join(agentSkills.dir, slug, 'SKILL.md');
     const text = await fs.readFile(file,'utf8').catch(() => '');
     const meta = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(text);

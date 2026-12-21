@@ -22,7 +22,7 @@ export async function explainPermission(kind, zh) {
   const bundle = basename(dirname(dirname(dirname(process.execPath))));
   const name = bundle.endsWith('.app') ? bundle : app.getName()+'.app';
   const reasons = {
-    screen:['演练也需要读取屏幕。请选择上方的屏幕录制列表，避开下方的仅系统音频列表。','Dry runs need screen access too. Use the upper list, above System Audio Recording Only.'],
+    screen:['实控需要读取屏幕。请选择上方的屏幕录制列表，避开下方的仅系统音频列表。','Live control requires screen access. Use the upper list, above System Audio Recording Only.'],
     access:['实控需要发送鼠标和键盘操作。','Live control sends mouse and keyboard events.'],
     input:['实控需要检测中断按键，以便及时中断操作。','Live control needs to detect interrupt keys so it can interrupt automation.'],
     mic:['只有语音输入需要麦克风。也可以取消并输入文字。','Only voice input needs the microphone. You can cancel and type.'],
@@ -47,7 +47,6 @@ export async function preflight(config, executable) {
   const actual = await workerAccess(executable);
   if (![actual.screen,actual.access,actual.input].every(flag => flag === true || flag === false)) throw new Error('Permission check failed');
   if (!actual.screen) return explainPermission('screen',config.zh);
-  if (config.agent.dry_run) return;
   if (!actual.access || !systemPreferences.isTrustedAccessibilityClient(false)) return explainPermission('access',config.zh);
   if (!actual.input) return explainPermission('input',config.zh);
 }

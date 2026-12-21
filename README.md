@@ -47,8 +47,7 @@ require VOS. The original project documentation follows the ViviPI notes.
 - Settings → ViviPI → MiniSkydive / Freefall opens the embedded console settings.
   Select an OpenAI Chat Completions vision provider and optionally VOS
   transcription. Allow screen recording, accessibility and microphone when
-  needed. In dry run, the embedded console acknowledges simulated commands
-  without executing them. An external MiniSkydive service uses its own credentials.
+  needed. Confirming launch enables real desktop input. An external MiniSkydive service uses its own credentials.
 - Use Settings → ViviPI → Check ViviPI updates to verify the release
   signature and installer hash. Windows installers are unsigned.
 
@@ -900,17 +899,16 @@ Mac 版首次从仅支持 DMG 的旧版升级仍需手动安装。之后请从�
 
 Install once from the DMG if your old build only opens installers. On subsequent macOS updates, run from Applications, save your work, choose Check for updates and select Update and restart. After signature and ZIP verification the app quits and reopens. Manual installation remains available. Windows keeps the installer flow.
 
-本机模式启动后，拖动引擎名称可移动悬浮条。先用演练确认模型和权限。演练仍向模型发送截图。实控前先结束会话，关闭演练并重新启动。点击麦克风或输入文字发送任务。画笔、箭头、圆圈在主屏上标注，再点一次工具即可恢复点击桌面。方框按钮切换调试预览，红色停止按钮中断任务，× 或 Ctrl+Shift+F12 结束会话。语音和显示快捷键在设置中选开。实控会移动真实指针，不支持后台向其他应用发键。外部服务和 Android 继续使用预览窗口。macOS 未授权时按提示添加当前应用，完全退出并重新打开。公共 API 不变。
+本机模式启动后，拖动引擎名称可移动悬浮条。确认启动后，提交任务会直接操作电脑。点击麦克风或输入文字发送任务。画笔、箭头、圆圈在主屏上标注，再点一次工具即可恢复点击桌面。方框按钮切换调试预览，红色停止按钮中断任务，× 或 Ctrl+Shift+F12 结束会话。语音和显示快捷键在设置中选开。实控会移动真实指针，不支持后台向其他应用发键。外部服务和 Android 继续使用预览窗口。macOS 未授权时按提示添加当前应用，完全退出并重新打开。公共 API 不变。
 
-Drag the engine name to move the local control bar. Dry runs send screenshots but do not act. End the session, disable dry run and start again for live input. Click the microphone or type a task. Use the pen, arrow and circle on the primary display, then click the active tool again to pass clicks through. The square toggles preview. The red stop button interrupts a task. Use × or Ctrl+Shift+F12 to end the session. Enable optional voice and visibility shortcuts in settings. Live mode moves the actual pointer. Background input into other apps is unavailable. External and Android sessions keep the preview. On macOS, follow the permission prompt to add this app, quit and reopen. Public APIs are unchanged.
+Drag the engine name to move the local control bar. Confirm the destination model before launch. Tasks control the desktop immediately. Click the microphone or type a task. Use the pen, arrow and circle on the primary display, then click the active tool again to pass clicks through. The square toggles preview. The red stop button interrupts a task. Use × or Ctrl+Shift+F12 to end the session. Enable optional voice and visibility shortcuts in settings. Live mode moves the actual pointer. Background input into other apps is unavailable. External and Android sessions keep the preview. On macOS, follow the permission prompt to add this app, quit and reopen. Public APIs are unchanged.
 
 Open **Settings → ViviPI → MiniSkydive / Freefall** on the desktop. Existing profiles keep MiniSkydive.
 Choose an engine and a vision model from a configured OpenAI-compatible provider or a signed-in
 VOS host with a V-Scheduler vision deployment. For manual setup, enter a base URL, model and
 key. Both use POST `<base_url>/chat/completions` with image input. Freefall requires streaming.
-Select local speech recognition or a V-Scheduler transcription model. Save, start in dry run
-and check the destination before confirming. Dry runs still send screen images to the model.
-Stop before switching engines or disabling dry run. macOS requires Screen Recording and
+Select local speech recognition or a V-Scheduler transcription model. Confirm the model that receives screen images before starting live control.
+Stop before switching engines. macOS requires Screen Recording and
 both Accessibility and Input Monitoring for live control with either engine. Enable microphone access for
 voice and restart after changing permissions. On Windows allow desktop microphone access and
 keep target apps at the same privilege level. Use Stop or close the console to end control.
@@ -921,3 +919,15 @@ fallback vision endpoints and persistent memory are MiniSkydive options. Main co
 the app language. Technical descriptions use Chinese or English. Existing model APIs are unchanged.
 No public desktop-control endpoint is exposed. If a model is missing, check its image input
 and Chat Completions support, refresh the provider connection and reload the list.
+
+## 桌面邮箱
+
+点击左侧「邮箱」打开 OpenMail，添加账户后即可收信、搜索、撰写和管理文件夹。界面跟随主应用语言（中文或英文）。使用 ictrek.com 完整邮箱地址时自动选择阿里企业邮，IMAP 用 imap.qiye.aliyun.com 的 993 端口，SMTP 用 smtp.qiye.aliyun.com 的 465 端口，均启用 TLS。登录失败时检查客户端访问权限与授权码。只在邮箱窗口输入密码或授权码。
+
+在聊天里说「找今天的报价邮件并起草回复，先别发送」。邮箱显示逐段更新的草稿，发送前请核对发件人、收件人、抄送和正文。在邮箱设置的外观页可查看技能说明。桌面 openmail 技能使用本机带令牌的 POST /openmail 接口。提交 JSON，例如 `{"action":"help"}` 列出操作，`{"action":"accounts:list"}` 列出账户。args 是按顺序传递的参数数组。draft:update 返回临时 draftId，draft:send 和 draft:discard 需要最新编号。预览不会自动保存到服务器。发送结果不明时请先检查已发送邮件。
+
+## Desktop mail
+
+Open Mail in the left sidebar to add accounts, read, search, compose and organize messages in OpenMail. The interface follows the host language (Chinese or English). Full ictrek.com addresses select Alibaba enterprise mail over TLS using imap.qiye.aliyun.com on 993 and smtp.qiye.aliyun.com on 465. If sign-in fails, check client access and your app password. Enter credentials only in Mail.
+
+Ask in chat, “Find today’s quotes and draft a reply without sending.” Watch the preview update paragraph by paragraph. Check the sender, recipients, Cc and body before approving delivery. See Appearance in Mail settings for skill help. The desktop openmail skill uses bearer-authenticated loopback POST /openmail with JSON. Use `{"action":"help"}` for operations or `{"action":"accounts:list"}` for accounts. Supply ordered arguments in args. Use the latest temporary draftId from draft:update for draft:send or draft:discard. Previews do not sync to server drafts. Check Sent before retrying an uncertain delivery.

@@ -74,7 +74,7 @@ async function load(reuse = false) {
   byId('help').textContent = t(
     '仅支持兼容 OpenAI Chat Completions 的视觉模型。启动后屏幕内容会发送给所选模型，首次使用本地语音识别需下载模型。关闭悬浮条或控制台即可停止。 ',
     'Choose a vision model compatible with OpenAI Chat Completions. Screens are sent to that model. Local speech recognition downloads weights on first use. Close the bar or console to stop. ') +
-    (mac ? t('演练只需屏幕录制。实控另需辅助功能和输入监控，语音另需麦克风。', 'Dry runs need Screen Recording. Live control also needs Accessibility and Input Monitoring. Voice needs Microphone.')
+    (mac ? t('实控需要屏幕录制、辅助功能和输入监控，语音另需麦克风。', 'Live control needs Screen Recording, Accessibility and Input Monitoring. Voice needs Microphone.')
       : t('请允许桌面应用使用麦克风。无法控制权限更高的窗口。', 'Allow desktop microphone access. Elevated windows cannot be controlled.'));
   const models = byId('models');
   models.replaceChildren();
@@ -111,8 +111,8 @@ async function load(reuse = false) {
     } catch { statusLine.textContent = message(); }
   };
   data.shortcuts ??= false;
-  field(models, t('演练模式（不执行操作）','Dry run (no actions)'),data.agent,'dry_run');
-  element(models,'p',t('本机启动后显示悬浮条。关闭演练后会直接操作桌面。点 × 结束会话，紧急退出按 Ctrl+Shift+F12。','Local sessions open a floating bar. Turn off dry run to control the desktop. Use × or Ctrl+Shift+F12 to end the session.'));
+  data.agent.dry_run = false;
+  element(models,'p',t('确认启动后显示悬浮条，提交任务将直接操作桌面。点 × 结束会话，紧急退出按 Ctrl+Shift+F12。','Once started, tasks from the floating bar directly control your desktop. Use × or Ctrl+Shift+F12 to end the session.'));
   field(models, t('全局快捷键（会话期间）','Global shortcuts during the session'), data, 'shortcuts');
   element(models, 'p', t('Ctrl+空格切换语音，Alt+空格显示或隐藏悬浮条或控制台，Alt+D 切换画笔。', 'Ctrl+Space toggles voice. Alt+Space shows or hides the bar or console. Alt+D toggles drawing.'));
   data.captions ??= true;
@@ -147,7 +147,7 @@ async function load(reuse = false) {
   await refresh();
   const help = element(models, 'details');
   element(help, 'summary', t('使用与 API','Usage and API'));
-  element(help, 'p', t('先选模型并保留演练模式，点击启动，确认模型后输入任务。实控前关闭演练，关闭悬浮条或控制台并重新启动。运行记录保存在 runs dir 指定的位置，可能包含屏幕和语音转录。', 'Choose a model and start in dry run. Confirm the destination and enter a task. For live control, turn off dry run and restart the console. The runs dir can contain screen history and transcripts.'));
+  element(help, 'p', t('选择视觉模型，点击启动，确认实控后输入任务。运行记录保存在 runs dir 指定的位置，可能包含屏幕和语音转录。', 'Choose a vision model, start and confirm live control. The runs dir can contain screen history and transcripts.'));
   element(help,'p',t('拖动引擎名称可移动悬浮条。单击麦克风切换语音。画笔、箭头和圆圈用于主屏标注，再点同一工具恢复桌面操作。方框切换预览。红色方块中断任务，× 结束会话。','Drag the engine name to move the bar. Toggle voice with the microphone. Click the active pen, arrow or circle again to return to desktop control. The square toggles preview. Red stops the task. × ends the session.'));
   element(help, 'p', t('桌面功能使用私有会话，不开放公共控制 API。视觉接口为 POST <base_url>/chat/completions，要求支持 image_url。HTTP 语音识别向 endpoint 发送含 file 和 model 的 multipart/form-data。手动填写时使用独立的 Bearer 密钥。', 'Desktop sessions are private. No public control API is exposed. POST <base_url>/chat/completions requires image_url. HTTP ASR posts multipart/form-data with file and model to endpoint. Use separate Bearer keys for manual configuration.'));
   element(help, 'p', t('切换引擎前先停止会话。Freefall 仅使用本机桌面，要求流式返回，拒绝需要额外确认的操作。外部连接、备用模型、手机和长期记忆仅用于 MiniSkydive。', 'Stop the session before switching. Freefall uses a local desktop and a streaming model. Actions needing further confirmation are denied. External sessions, fallback models, phones and long-term memory apply only to MiniSkydive.'));
@@ -162,8 +162,7 @@ async function load(reuse = false) {
       if (group === 'agent' && key === 'dry_run') continue;
       if (freefall && group === 'agent' && !['dry_run','max_steps_per_task'].includes(key)) continue;
       if (freefall && group === 'llm' && !['base_url','model','action_max_tokens'].includes(key)) continue;
-      const label = key === 'dry_run' ? t('演练模式（不执行操作）','Dry run (no actions)') :
-        key === 'allow_slow_bash' ? t('允许执行 Shell 命令','Allow shell commands') : t(chineseFields[key] || key.replaceAll('_', ' '), key.replaceAll('_', ' '));
+      const label = key === 'allow_slow_bash' ? t('允许执行 Shell 命令','Allow shell commands') : t(chineseFields[key] || key.replaceAll('_', ' '), key.replaceAll('_', ' '));
       field(details, label, data[group], key, choices[key]?.map(id => ({ id, label:t(chineseChoices[id] ?? id,id) })));
     }
     for (const key of group === 'llm' ? ['token','fallback'] : group === 'asr' ? ['speech'] : []) {

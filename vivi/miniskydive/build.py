@@ -29,3 +29,29 @@ schema = json.loads(subprocess.check_output([exe, "--schema"]).splitlines()[-1])
 (out / "defaults.json").write_text(json.dumps(schema), encoding="utf8")
 subprocess.run([exe, "--verify-freefall"], check=True, timeout=60)
 call(str(root / "smoke.py"), str(exe))
+
+# Exercise native input only on disposable GitHub desktops, never on a developer machine.
+if os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
+    sys.path.insert(0, str(freefall / "src"))
+    import asyncio, time
+    from skydive_agent.actions.executor import make_platform_executor
+    from skydive_agent.types import ActionCommand
+    from freefall.act.backend import make_input_backend
+    from freefall.act.events import OSEvent
+    from freefall.capture.displays import cursor_position
+    backend = make_input_backend(True)
+    origin = cursor_position()
+    try:
+        for name, x in (("MiniSkydive", 141), ("Freefall", 231)):
+            if name == "MiniSkydive":
+                cmd = ActionCommand("move", {"x": x, "y": 150}, "move")
+                result = asyncio.run(make_platform_executor(dry_run=False).execute(cmd, None))
+                assert result.ok and not result.simulated, result.error
+            else:
+                backend.post(OSEvent("mouse_move", x=x, y=150))
+            time.sleep(.25)
+            px, py = cursor_position()
+            assert abs(px-x) <= 2 and abs(py-150) <= 2, f"{name} native pointer move failed"
+            print(name, "OS cursor position verified", flush=True)
+    finally:
+        backend.post(OSEvent("mouse_move", x=origin[0], y=origin[1]))

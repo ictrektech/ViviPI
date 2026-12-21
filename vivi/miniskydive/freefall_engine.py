@@ -19,6 +19,10 @@ from skydive_agent.agent.runtime import SkyDiveRuntime
 from skydive_agent.api import server
 
 
+class ScreenUnavailable(RuntimeError):
+    pass
+
+
 async def refuse(command, verdict):
     # There is no terminal attached. Never silently approve a confirmation.
     return False
@@ -56,6 +60,11 @@ async def plan(cfg, goal, language, live, fixture=None):
                 if monitor.error:
                     raise PermissionError("input monitoring")
                 executor.user_event_count = lambda: monitor.user_events
+            try:
+                if await asyncio.to_thread(capture.capture_once) is None:
+                    raise RuntimeError("missing initial frame")
+            except Exception as exc:
+                raise ScreenUnavailable from exc
             capture.start()
         result = await brain.run(goal)
         return result, brain.said
@@ -92,7 +101,9 @@ def install(cfg, get_language):
                 for line in dict.fromkeys([*spoken, result.summary or result.status]):
                     await self._emit("freefall.say", text=line)
             except Exception as exc:
-                if isinstance(exc, PermissionError):
+                if isinstance(exc, ScreenUnavailable):
+                    message = "无法读取屏幕，已停止任务。请检查屏幕录制权限。" if language == "zh" else "Task stopped: screen capture failed. Check screen access."
+                elif isinstance(exc, PermissionError):
                     message = "请允许输入监控并重新启动" if language == "zh" else "Allow Input Monitoring and restart"
                 else:
                     message = "请检查屏幕权限与视觉模型的流式接口" if language == "zh" else "Check screen permissions and streaming vision model"

@@ -21,7 +21,7 @@ def defaults():
             if "api_key" in key:
                 del group[key]
     cfg["vad"]["backend"] = "auto"
-    cfg["agent"].update(auto_capture_screen=True, allow_slow_bash=False)
+    cfg["agent"].update(auto_capture_screen=True, allow_slow_bash=False, dry_run=False)
     cfg["context"].update(persistent_desktop_memory=False, restore_recent_memory=False)
     cfg["llm"].update(base_url="", model="")
     return cfg
@@ -35,6 +35,7 @@ def configure(data):
             if type(value) is not type(default) and not (type(default) is float and type(value) is int):
                 raise ValueError(name)
             setattr(getattr(cfg, section), name, value)
+    cfg.agent.dry_run = False
     cfg.llm.api_key_value = data["token"]
     cfg.llm.fallback_api_key_value = data["fallback"]
     cfg.asr.api_key_value = data["speech"]
@@ -50,6 +51,15 @@ def set_locale(value):
         locale = value.split("-")[0]
 
 
+class CaptureFailed(RuntimeError):
+    pass
+
+
+def capture_error():
+    return ("无法读取当前屏幕，已停止任务。请检查屏幕录制权限和显示器连接。" if locale == "zh" else
+            "Task stopped: screen capture failed. Check screen access and the connected display.")
+
+
 async def run():
     message = json.loads(sys.stdin.buffer.readline())
     from connection import external_console
@@ -61,7 +71,7 @@ async def run():
     set_locale(config.get("locale") or ("zh" if config.get("zh") else "en"))
     if endpoint:
         cfg = AppConfig()
-        cfg.agent.dry_run = message["config"]["agent"]["dry_run"]
+        cfg.agent.dry_run = False
         service = external_console(endpoint)
     else:
         cfg = configure(message["config"])
@@ -76,7 +86,20 @@ async def run():
                 async def _run_goal(self, *args, **kwargs):
                     self.memory.system_prompt = runtime.SHARED_SYSTEM_PROMPT + (
                         f"\nUse {locale} for user-facing replies. Keep command syntax unchanged.")
-                    return await super()._run_goal(*args, **kwargs)
+                    try:
+                        return await super()._run_goal(*args, **kwargs)
+                    except CaptureFailed as exc:
+                        self._state, self._current_goal = "idle", None
+                        await self._emit("error", message=str(exc))
+                        return {"status": "error", "error": str(exc)}
+
+                async def _capture_post_action_frame(self, label, *, fresh_after):
+                    # One fresh capture after each action; never return the last
+                    # image if a native capture fails.
+                    if self._frame_provider is not None:
+                        frame = await asyncio.to_thread(self._frame_provider, self._frame_seq + 1)
+                        return self._store_captured_frame(frame, label), True
+                    return await super()._capture_post_action_frame(label, fresh_after=fresh_after)
 
             skydive_session.SkyDiveRuntime = LocalizedRuntime
         service = create_app(cfg)
@@ -88,23 +111,20 @@ async def run():
     server.CONSOLE_HTML = server.CONSOLE_HTML.replace("micActive = false;\n    micBtn", """micActive = false;
     if (ws?.readyState === 1) ws.send(JSON.stringify({type:"live.stop", data:{}}));
     micBtn""")
-    if cfg.agent.dry_run:
-        server.CONSOLE_HTML = server.CONSOLE_HTML.replace('mode: "drive"', 'mode: "dry-run"')
-        # WebConsole has no native command consumer. A dry run must resolve
-        # simulated commands without waiting for the native app's ACK timeout.
-        if not endpoint:
-            hook = 'if (t === "computer.label.updated") {'
-            if server.CONSOLE_HTML.count(hook) != 1:
-                raise RuntimeError("MiniSkydive console protocol changed")
-            server.CONSOLE_HTML = server.CONSOLE_HTML.replace(hook, """
-    if (t === "computer.commands") {
-      const results = (d.cmds || []).map(cmd => ({
-        cmd_id: cmd.cmd_id, ok: cmd.mode === "dry-run", simulated: true, exec_ms: 0
-      }));
-      ws.send(JSON.stringify({type:"computer.command.results", data:{results}}));
-      return;
-    }
-    """ + hook)
+    server.CONSOLE_HTML = server.CONSOLE_HTML.replace('modes: ["drive", "dry-run"]', 'modes: ["drive"]')
+    if not endpoint and engine == "miniskydive":
+        class DesktopSession(server.SkydiveAppSession):
+            def _provide_latest_frame(self, seq):
+                # The embedded console never streams native frames. Do not use
+                # upstream's synthetic JPEG or retry actions against stale pixels.
+                try:
+                    agent = self.runtime.cfg.agent
+                    return self._capture_local_target(max_edge=max(640, agent.watch_max_edge),
+                                                      jpeg_quality=agent.jpeg_quality, seq=seq)
+                except Exception as exc:
+                    raise CaptureFailed(capture_error()) from exc
+
+        server.SkydiveAppSession = DesktopSession
     if engine == "freefall":
         server.CONSOLE_HTML = server.CONSOLE_HTML.replace("MiniSkydive Console", "Freefall").replace(
             '<select id="targetSelect">', '<select id="targetSelect" disabled>')

@@ -5,6 +5,8 @@ import secrets
 import os
 import subprocess
 import sys
+import io
+from PIL import Image
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -13,7 +15,8 @@ import websockets
 
 async def smoke(command, engine):
     cfg = json.loads(subprocess.check_output([*command, "--schema"]).splitlines()[-1])
-    assert cfg["agent"]["dry_run"] and not cfg["agent"]["allow_slow_bash"]
+    assert not cfg["agent"]["dry_run"] and not cfg["agent"]["allow_slow_bash"]
+    cfg["agent"]["dry_run"] = True  # old saved configuration must not override drive
     cfg["asr"]["mode"] = "mock"
     cfg["llm"].update(base_url="http://127.0.0.1:1/v1", model="test")
     cfg.update(engine=engine, token="", fallback="", speech="")
@@ -37,11 +40,11 @@ async def smoke(command, engine):
                     raise AssertionError(route)
             with urlopen(Request("http://" + host + "/console", headers=headers), timeout=5) as res:
                 console = res.read()
-                assert b'mode: "dry-run"' in console
+                assert b'mode: "drive"' in console
                 assert (b"Freefall" in console) == (engine == "freefall")
-                assert b'computer.command.results' in console and b'cmd.mode === "dry-run"' in console
+                assert b'simulated: true' not in console
             async with websockets.connect("ws://" + host + "/v1/session", additional_headers=headers) as ws:
-                await ws.send(json.dumps({"type": "session.create", "data": {"mode": "dry-run"}}))
+                await ws.send(json.dumps({"type": "session.create", "data": {"mode": "drive"}}))
                 async with asyncio.timeout(15):
                     while True:
                         event = json.loads(await ws.recv())
@@ -59,6 +62,10 @@ async def smoke(command, engine):
                         assert res.headers.get_content_type() == "image/jpeg"
                         frame = res.read()
                         assert frame.startswith(b"\xff\xd8") and frame.endswith(b"\xff\xd9")
+                        for size, color in [((640,400),(18,24,38)), ((896,560),(24,28,36))]:
+                            buf = io.BytesIO()
+                            Image.new("RGB", size, color).save(buf, format="JPEG", quality=60)
+                            assert frame != buf.getvalue(), "synthetic fallback screen"
                         print("Native capture verified:", sys.platform, len(frame), "bytes", flush=True)
             child.stdin.close()
             assert child.wait(timeout=10) == 0

@@ -84,7 +84,7 @@ export async function mountBar(win, config, register) {
   await overlay.loadFile(join(base,'ink.html'));
   await wc.executeJavaScript('document.head.appendChild(document.createElement("style")).textContent='+JSON.stringify(await readFile(join(base,'bar.css'),'utf8')));
   const name = config.engine === 'freefall' ? 'Freefall' : 'MiniSkydive';
-  await wc.executeJavaScript('window.barInfo=' + JSON.stringify({name,dry:config.agent.dry_run}) + ';\n' +
+  await wc.executeJavaScript('window.barInfo=' + JSON.stringify({name}) + ';\n' +
     await readFile(join(base,'bar.js'),'utf8'));
   if (win.isDestroyed()) return;
   overlay.showInactive();

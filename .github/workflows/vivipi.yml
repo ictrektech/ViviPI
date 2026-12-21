@@ -33,6 +33,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: |
+          echo "MAIL_REV=$(cat vivi/openmail/revision)" >> "$GITHUB_ENV"
           echo "MINI_REV=$(cat vivi/miniskydive/revision)" >> "$GITHUB_ENV"
           echo "FREEFALL_REV=$(cat vivi/miniskydive/freefall-revision)" >> "$GITHUB_ENV"
           for f in vivi/im/*.mjs vivi/vos/*.mjs vivi/miniskydive/*.mjs; do node --check "$f"; done
@@ -49,6 +50,12 @@ jobs:
           ref: ${{ env.FREEFALL_REV }}
           path: freefall-source
           persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: Rodgervvv/OpenMail
+          ref: ${{ env.MAIL_REV }}
+          path: openmail-source
+          persist-credentials: false
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
@@ -62,6 +69,7 @@ jobs:
           pid=$!
           python vivi/miniskydive/build.py mini-source freefall-source
           pnpm install --frozen-lockfile
+          python vivi/openmail/build.py openmail-source apps/desktop ${{ matrix.arch }}
           node scripts/vivipi-version.mjs --stage
           pnpm --filter '@pi-desktop/desktop^...' build
           pnpm -C apps/desktop typecheck

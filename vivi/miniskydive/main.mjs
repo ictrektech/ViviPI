@@ -162,11 +162,14 @@ ipcMain.handle('vivi:mini', async (event, action, input) => {
     const saved = await readFile(file).catch(err => { if (err.code !== 'ENOENT') throw err; });
     const data = saved ? JSON.parse(safeStorage.decryptString(saved)) : {};
     for (const key of Object.keys(defaults)) data[key] = { ...defaults[key], ...data[key] };
+    // Ignore the retired simulation preference in encrypted profiles.
+    defaults.agent.dry_run = data.agent.dry_run = false;
     owner.models = await catalog(owner.bridge, owner.codeDir, await owner.providers?.());
     const labels = rows => rows.map(({ id, label }) => ({ id, label }));
     return { data, defaults, vision: labels(owner.models.vision), speech: labels(owner.models.speech), mac };
   }
   if (!['save','start'].includes(action)) throw new Error('Unsupported action');
+  input.agent.dry_run = false;
   input.engine ??= 'miniskydive';
   if (!['freefall','miniskydive'].includes(input.engine)) throw new Error('Unsupported engine');
   if (action === 'start' && (consoleWindow || pending || worker)) return 'busy';
@@ -195,13 +198,13 @@ ipcMain.handle('vivi:mini', async (event, action, input) => {
     pending = true;
     try {
       const answer = await dialog.showMessageBox({ type: 'warning', title: 'MiniSkydive',
-        message: zh ? '连接外部 MiniSkydive 服务？' : 'Connect to an external MiniSkydive service?',
+        message: zh ? '允许外部 MiniSkydive 服务实际控制目标设备？' : 'Allow live device control through this external MiniSkydive service?',
         detail: target.origin + '\n' + (zh
           ? '该服务接收任务和语音，使用它自己的模型并控制其目标设备。只连接你信任的服务。'
           : 'This service receives tasks and voice, uses its own models and controls its target device. Connect only to a trusted service.'),
         buttons: zh ? ['取消','连接'] : ['Cancel','Connect'], defaultId: 0, cancelId: 0 });
       if (!answer.response || event.sender.isDestroyed() || owner.blocked()) return false;
-      await launch({ zh, captions, shortcuts, showOwnWindow, websocket: target.href, agent: { dry_run: input.agent.dry_run } });
+      await launch({ zh, captions, shortcuts, showOwnWindow, websocket: target.href, agent: { dry_run: false } });
       return true;
     } catch { stop(); throw new Error('Connection failed'); }
     finally { pending = false; }
@@ -228,7 +231,7 @@ ipcMain.handle('vivi:mini', async (event, action, input) => {
     const result = await dialog.showMessageBox({ type: 'warning', title: engine,
       message: zh ? `允许 ${engine} 读取屏幕并执行任务？` : `Allow ${engine} to read the screen and run tasks?`,
       detail: [vision?.label || url.origin + ' · ' + input.llm.model, speech?.label || input.asr.mode,
-        input.agent.dry_run ? (zh ? '演练模式' : 'Dry run') : (zh ? '允许控制设备' : 'Device control enabled'),
+        zh ? '实控模式 · 将实际操作设备。按 Esc 中断任务。' : 'Live control · Actions affect your device. Press Esc to interrupt.',
         input.agent.allow_slow_bash ? 'Shell enabled' : '', input.llm.fallback_base_url].filter(Boolean).join('\n'),
       buttons: zh ? ['取消','启动'] : ['Cancel','Start'], defaultId: 0, cancelId: 0 });
     if (!result.response || event.sender.isDestroyed()) return false;

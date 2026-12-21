@@ -1,7 +1,9 @@
-import { sidebarModuleVisible } from "@pi-desktop/shared";
+import { useEffect } from "react";
+import { Mail } from "lucide-react";
+import { IPC, sidebarModuleVisible } from "@pi-desktop/shared";
 import { useTranslation } from "react-i18next";
 import { useUpdateState } from "../hooks/use-update-state";
-import { api } from "../lib/api";
+import { api, invoke } from "../lib/api";
 import { usePluginBrowseState } from "../features/plugins/browse-state";
 import {
   SidebarPluginEntries,
@@ -25,7 +27,10 @@ export function SidebarPrimaryNav({
   /** Dismiss sidebar-owned menus before the destination changes. */
   onBeforeNavigate?: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  useEffect(() => {
+    if (window.piDesktop?.invoke) void invoke(IPC.invoke.viviSettings, "locale", i18n.language).catch(() => {});
+  }, [i18n.language]);
   const page = useAppStore((s) => s.page);
   const setPage = useAppStore((s) => s.setPage);
   const navBack = useAppStore((s) => s.navBack);
@@ -41,7 +46,7 @@ export function SidebarPrimaryNav({
   };
 
   // Hiding every built-in destination must not hide plugin entries.
-  if (!showNewTask && !showScheduled && !showPluginMarket && !showPluginEntries) return null;
+  if (!window.piDesktop?.invoke && !showNewTask && !showScheduled && !showPluginMarket && !showPluginEntries) return null;
 
   return (
     <nav className="sidebar-primary-nav" aria-label={t("nav.primary")}>
@@ -93,6 +98,15 @@ export function SidebarPrimaryNav({
         >
           <IconPlug size={15} aria-hidden />
           <span className="sidebar-primary-label">{t("nav.pluginMarket")}</span>
+        </button>
+      )}
+      {window.piDesktop?.invoke && (
+        <button type="button" className="sidebar-primary-item" data-nav="mail" onClick={() => {
+          onBeforeNavigate?.();
+          void invoke(IPC.invoke.viviSettings, "mail", i18n.language).catch(error => window.alert(error.message));
+        }}>
+          <Mail size={15} aria-hidden />
+          <span className="sidebar-primary-label">{i18n.language.startsWith("zh") ? "邮箱" : "Mail"}</span>
         </button>
       )}
       {showPluginEntries && <SidebarPluginEntries onBeforeNavigate={onBeforeNavigate} />}

@@ -6,7 +6,7 @@
   title.textContent = '⠿  ' + window.barInfo.name;
   const mode = document.createElement('span');
   mode.id = 'mode';
-  if (!window.barInfo.dry) mode.className = 'live';
+  mode.className = 'live';
   title.after(mode);
   const labels = [];
   const control = (id, icon, cn, en, click) => {
@@ -40,7 +40,7 @@
   const translate = () => {
     const lang = document.documentElement.lang;
     const zh = lang.startsWith('zh');
-    mode.textContent = window.barInfo.dry ? (zh ? '演练' : 'Dry run') : (zh ? '实控' : 'Live');
+    mode.textContent = zh ? '实控' : 'Live';
     for (const [button,cn,en] of labels) {
       button.title = window.controlText(lang,en,zh ? cn : en);
       button.setAttribute('aria-label',button.title);

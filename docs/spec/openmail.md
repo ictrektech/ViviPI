@@ -1,0 +1,2 @@
+# OpenMail desktop
+ViviPI desktop owns a single mail window, independent from workspace renderers. The sidebar mail button opens or focuses it. The OpenMail module owns its per-profile state. Language changes propagate to the window and active agent preview without navigation. The openmail skill exposes approved mailbox operations over authenticated loopback. Account secrets are entered only in the mail window. A draft is never sent without review. The VOS edition and web client have no new services.
