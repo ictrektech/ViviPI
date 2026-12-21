@@ -1,3 +1,4 @@
+import qrcode from "qrcode-generator";
 import { networkInterfaces, type NetworkInterfaceInfo } from "node:os";
 import {
   IPC,
@@ -59,7 +60,13 @@ export function createLanWebUiService(deps: {
     notifyDesktop: (sessionId, reason = "lan.webui") =>
       deps.sendToRenderer(IPC.event.sessionsChanged, { reason, ...(sessionId ? { sessionId } : {}) }),
   });
-  void import("../vivipi").then(({ desktop }) => desktop()).then(v => v.attachIM(workspace, onLanAgentEvent))
+  void import("../vivipi").then(({ desktopIM }) => desktopIM()).then(v =>
+    v.attachIM(workspace, onLanAgentEvent, (value) => {
+      const code = qrcode(0, "M");
+      code.addData(value);
+      code.make();
+      return code.createSvgTag(5, 12);
+    }))
     .catch(() => deps.log("warn", "ViviPI IM unavailable"));
   const offAgent = onLanAgentEvent((event) => {
     if ("approvalResolved" in event) workspace.invalidateSession(event.sessionId);

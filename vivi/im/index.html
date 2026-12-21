@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'self'">
+<title>ViviPI · IM</title>
+<style>
+:root{color-scheme:light dark;font:14px/1.5 system-ui}body{margin:24px auto;padding:0 28px;max-width:640px}
+h1{font-size:23px;margin:0}p{opacity:.8}label{display:block;margin:10px 0} [hidden]{display:none}
+input,select,button{font:inherit;border:1px solid #8887;padding:8px 12px;border-radius:8px}
+input,select{width:100%;box-sizing:border-box;display:block;margin-top:4px}
+button{cursor:pointer}#enable{background:#2166cb;color:white}#refresh{float:right}
+#notice{color:light-dark(#a5301c,#ffa490)}img{max-width:190px;display:block}summary{cursor:pointer}
+details{margin-top:20px;border-top:1px solid #8885;padding-top:14px}
+</style>
+<button id="refresh"></button><h1></h1><p id="intro"></p>
+<form>
+<label><span></span><select id="channel"></select></label>
+<label><span></span><select id="sessionId" required></select></label>
+<label><span></span><input id="appId" autocomplete="off"></label>
+<label><span></span><input type="password" id="token" autocomplete="off"></label>
+<label><span></span><input id="sender" autocomplete="off"></label>
+<label><span></span><input id="chat" autocomplete="off"></label>
+<section hidden id="wechat">
+<button type="button" id="scan"></button><img hidden alt="WeChat QR">
+<input hidden id="code" autocomplete="off" placeholder="Verification code">
+<button type="button" id="poll" hidden></button>
+</section>
+<p id="current"></p><p role="alert" id="notice"></p>
+<button id="enable"></button> <button id="disable" type="button"></button>
+</form>
+<details><summary></summary><p id="guide"></p></details>
+<script src="ui.js"></script>

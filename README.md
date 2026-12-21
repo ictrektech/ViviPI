@@ -23,7 +23,17 @@ require VOS. The original project documentation follows the ViviPI notes.
   up to 64 MiB are supported. The model field carries the qualified ID.
   Use GET audio/voices, audio/speakers or ml/video/structure/tasks/{task_id} with X-ViviPI-Model set to the percent-encoded qualified ID. Streaming audio transcriptions use the same header with POST. For Auto ml/predictions send X-VScheduler-Auto-Capability with image_embedding, face_recognition, person_reid or ocr. X-VScheduler-Auto-Local-Only: true restricts Auto to local models.
   Placement follows the scheduler catalog. Streaming WebSockets are excluded.
-- In ViviPI, open Settings → ViviPI → VOS hosts with the same VOS account. Choose IM bots · Local sessions, select an enabled channel and bind a local chat. From the authorized sender, send `/pi Summarize the current task`. Confirm the request on the computer and review the answer before sending it to the original chat. Everyone in a group sees the reply. Disconnect to switch chats. Bindings expire when the desktop exits. Other messages stay with the original bot. Only text is forwarded. Bot credentials stay on the host. If no channels appear, check that the bot is enabled, the host supports forwarding and both accounts match.
+- Settings → ViviPI → IM bots connects the desktop directly to Telegram,
+  Feishu, Lark, Discord, Slack, WeChat, WeCom, DingTalk or QQ. Create a local
+  session first. Use a dedicated bot with message read/send access. Enter its
+  credentials, allowed sender and the chat ID where required, or pair WeChat
+  by QR. Select a session and confirm on this computer. Group replies are
+  visible to everyone in that chat. Keep ViviPI running and send text from
+  your phone. Use /status or /stop for that bot's own turn. Tool approvals
+  stay on the desktop. Refresh to check status. Check platform permissions
+  and competing consumers if messages fail. Disable removes the encrypted
+  local binding, leaving running tasks intact. No public IM endpoint, VOS
+  login or LAN listener is required. See Usage and API in IM bots.
 - Settings → ViviPI → MiniSkydive opens the embedded console settings.
   Select an OpenAI Chat Completions vision provider and optionally VOS
   transcription. Allow screen recording, accessibility and microphone when

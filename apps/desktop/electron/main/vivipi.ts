@@ -5,9 +5,12 @@ import type { HostProcess } from "./host-process";
 import type { UserSkillRecord } from "@pi-desktop/shared";
 import type { LoadedSkillDocument } from "./skill-document";
 
-interface Desktop {
+interface DesktopIM {
+  showIM(): void;
   attachIM(workspace: import("./lan-webui/workspace").LanWorkspace,
-    subscribe: typeof import("./lan-webui/agent-tap").onLanAgentEvent): void;
+    subscribe: typeof import("./lan-webui/agent-tap").onLanAgentEvent, render: (value: string) => string): void;
+}
+interface Desktop {
   start(host: HostProcess): Promise<void>;
   checkUpdates(locale: string): Promise<void>;
   showVosHosts(): void;
@@ -17,5 +20,11 @@ interface Desktop {
 export function desktop(): Promise<Desktop> {
   const root = app.isPackaged ? process.resourcesPath : join(app.getAppPath(), "../..");
   const url = pathToFileURL(join(root, "vivi", "vos", "vivi-vos-hosts.mjs")).href;
+  return import(/* @vite-ignore */ url);
+}
+
+export function desktopIM(): Promise<DesktopIM> {
+  const root = app.isPackaged ? process.resourcesPath : join(app.getAppPath(), "../..");
+  const url = pathToFileURL(join(root, "vivi", "im", "main.mjs")).href;
   return import(/* @vite-ignore */ url);
 }

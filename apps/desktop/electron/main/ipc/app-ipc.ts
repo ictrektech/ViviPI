@@ -89,7 +89,8 @@ export function registerAppIpc({
   });
 
   handle(IPC.invoke.viviSettings, async (page: unknown) => {
-    const { desktop } = await import("../vivipi");
+    const { desktop, desktopIM } = await import("../vivipi");
+    if (page === "im") return (await desktopIM()).showIM();
     const integration = await desktop();
     if (page === "update") return integration.checkUpdates(app.getLocale());
     if (page === "vos") return integration.showVosHosts();

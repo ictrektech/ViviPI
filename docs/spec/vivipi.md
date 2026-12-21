@@ -10,15 +10,16 @@ credentials only for local execution. External services use their own models.
 Acceptance requires simultaneous hosts, offline startup, removal, model routing,
 slash-menu app skills and native permission/worker checks on both platforms.
 
-## IM forwarding
+## Desktop IM
 
-A desktop binding selects one VOS account, one enabled bot channel and one
-writable local session. Keep the lease in main memory. Request approval before
-submitting a /pi message and again before returning its answer. Match session
-and root turn IDs, including early events. Never read unrelated history or
-approve tools from IM. Only the VOS transport holds bot credentials. Removing
-a host, changing credentials or losing the lease ends delivery. No HTTP
-listener or LAN WebUI toggle is needed. See the IM guide in VOS hosts.
+Each channel binds one authorized sender and a writable local session.
+The desktop connects directly to the provider. Persist credentials and
+message checkpoints with Electron safeStorage. Use the workspace in process
+without exposing a listener. Filter by sender, chat, session and root turn.
+Never read unrelated history or approve tools from IM. On disable, forget
+credentials and suppress pending replies. Network adapters and platform
+validators are adapted from ViviChamber under the MIT license in vivi/im.
+There is no runtime dependency on another app.
 
 ## Scheduler
 

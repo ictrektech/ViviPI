@@ -24,11 +24,6 @@ for (const [id, en, zh] of [
   ['filter-label', 'Find a host, app, or model', '查找主机、应用或模型'],
 ]) byId(id).textContent = t(en, zh);
 
-byId('im-guide').textContent = t('IM guide and API','IM 使用说明与 API');
-byId('im-steps').textContent = t("In ViviPI, open Settings → ViviPI → VOS hosts with the same VOS account. Choose IM bots · Local sessions, select an enabled channel and bind a local chat. From the authorized sender, send /pi Summarize the current task. Confirm the request on the computer and review the answer before sending it to the original chat. Everyone in a group sees the reply. Disconnect to switch chats. Bindings expire when the desktop exits. Other messages stay with the original bot. Only text is forwarded. Bot credentials stay on the host. If no channels appear, check that the bot is enabled, the host supports forwarding and both accounts match.", "在 ViviPI 的「设置 → ViviPI → VOS 主机」连接同一 VOS 账户，选择「IM 机器人 · 本地会话」，选中已启用的频道及本地会话并绑定。用已授权的发送者向机器人发送 /pi 请总结当前任务。在电脑上确认后才会运行，确认回复后才会发回原聊天。群成员也能看到回复。断开后可重新绑定，桌面退出后绑定自动失效。无此前缀的消息仍由原机器人处理。仅支持文本，机器人凭据保留在主机上。若看不到频道，请检查机器人是否启用、主机是否支持转接、账户是否一致。");
-byId('im-endpoint').textContent = "POST /app/com.ictrek.openchamber/_vos/vivipi · Authorization: Bearer <VOS access token> · Content-Type: application/json";
-byId('im-contract').textContent = t("Obtain the token by signing in to VOS as the bot owner. Send {\"op\":\"list\"} for {\"channels\":[]} or an array of enabled channel names. Valid channel values are telegram, feishu, lark, discord, slack, wechat, wecom, dingtalk and qq. bind requires channel and returns a memory-only lease string. Each account allows one binding per channel. poll, reply and stop require channel and lease. poll waits up to 5 seconds and returns message as null or {id,text}, delivered once with up to 4000 UTF-16 units. Poll within 30 seconds to stay connected. reply requires the same id and nonempty text up to 6000 units within 120 seconds. accepted:true confirms handoff only. stop returns stopped:true. Never automatically retry writes. Limit requests to 32768 bytes. For 401 vos_session_required sign in again. For 403 enterprise_mode contact the administrator. On 409 check error (busy, disabled, expired, invalid_channel, invalid_poll or invalid_reply), the channel, message and binding before reconnecting.", "使用与机器人对应的 VOS 账户登录取得令牌。发送 {\"op\":\"list\"} 返回 {\"channels\":[]} 或已启用的频道名数组。channel 为 telegram、feishu、lark、discord、slack、wechat、wecom、dingtalk 或 qq。bind 需要 channel，返回仅保存在内存的 lease 字符串。同账户同频道只能绑定一次。poll、reply、stop 均需 channel 及 lease。poll 等待最多 5 秒，返回 message 为 null 或 {id,text}，文本最多 4000 个 UTF-16 单元，只投递一次。30 秒内未续轮询将断开。reply 还需原 id 和非空 text（最多 6000 单元），须在 120 秒内提交，accepted:true 仅表示转接已受理。stop 返回 stopped:true。不要自动重试写入。请求上限 32768 字节。401 vos_session_required 请重新登录，403 enterprise_mode 请联系管理员，409 的 error 为 busy、disabled、expired、invalid_channel、invalid_poll 或 invalid_reply，请检查绑定、频道和消息后重新连接。");
-
 let hosts = [];
 const status = new Map();
 const tasks = new Map();
@@ -290,36 +285,6 @@ function render() {
       render();
     }));
     section.append(buttons);
-    if (current?.signedIn) {
-      const panel = element('div');
-      const show = async (op = 'list', channel, sessionId) => {
-        panel.replaceChildren(element('p',t('Checking bot connections…','正在检查机器人连接…')));
-        try {
-          const { bots,sessions } = await request('im',{ id:host.id,op,channel,sessionId });
-          panel.replaceChildren(element('p',bots.length ?
-            t('Send /pi followed by a message. Review each request and reply here on your computer.',
-              '向机器人发送 /pi 加消息内容。在电脑上确认每次请求和回复。') :
-            t('No enabled bots for this VOS account.', '此 VOS 账户没有已启用的机器人。')));
-          for (const bot of bots) {
-            const row = element('div',undefined,'actions');
-            row.append(element('strong',bot.channel));
-            if (bot.session) {
-              row.append(element('span',bot.session.title),action(t('Disconnect','断开'),()=>show('stop',bot.channel)));
-            } else if (sessions.length) {
-              const select = element('select');
-              for (const session of sessions) select.add(new Option([session.project,session.title,session.id.slice(0,8)].filter(Boolean).join(' · '),session.id));
-              row.append(select,action(t('Bind local session','绑定本地会话'),()=>show('bind',bot.channel,select.value)));
-            } else row.append(element('p',t('Create a local chat first.', '请先创建本地会话。')));
-            panel.append(row);
-          }
-        } catch {
-          panel.replaceChildren(element('p',t('Cannot connect. Check the VOS bot relay, sign-in and other desktop bindings.',
-            '连接失败，请检查主机机器人转接服务、登录状态及其他桌面端的绑定。')));
-        }
-      };
-      buttons.append(action(t('IM bots · Local sessions','IM 机器人 · 本地会话'),()=>show()));
-      section.append(panel);
-    }
     if (tasks.has(host.id)) section.append(element('p', tasks.get(host.id)));
     if (apps.length) {
       const details = element('details');
