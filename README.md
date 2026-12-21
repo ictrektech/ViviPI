@@ -895,14 +895,22 @@ See [LICENSE](LICENSE) for details.
 
 ## MiniSkydive / Freefall
 
-Open **Settings → MiniSkydive / Freefall** on the desktop. Existing profiles keep MiniSkydive.
+Mac 版首次从仅支持 DMG 的旧版升级仍需手动安装。之后请从「应用程序」运行，选择「检查更新 → 更新并重启」。请先保存工作。签名清单和 ZIP 校验通过后应用会退出并重新打开。可选手动安装，Windows 继续使用安装程序。
+
+Install once from the DMG if your old build only opens installers. On subsequent macOS updates, run from Applications, save your work, choose Check for updates and select Update and restart. After signature and ZIP verification the app quits and reopens. Manual installation remains available. Windows keeps the installer flow.
+
+本机模式启动后，拖动引擎名称可移动悬浮条。先用演练确认模型和权限。演练仍向模型发送截图。实控前先结束会话，关闭演练并重新启动。点击麦克风或输入文字发送任务。画笔、箭头、圆圈在主屏上标注，再点一次工具即可恢复点击桌面。方框按钮切换调试预览，红色停止按钮中断任务，× 或 Ctrl+Shift+F12 结束会话。语音和显示快捷键在设置中选开。实控会移动真实指针，不支持后台向其他应用发键。外部服务和 Android 继续使用预览窗口。macOS 未授权时按提示添加当前应用，完全退出并重新打开。公共 API 不变。
+
+Drag the engine name to move the local control bar. Dry runs send screenshots but do not act. End the session, disable dry run and start again for live input. Click the microphone or type a task. Use the pen, arrow and circle on the primary display, then click the active tool again to pass clicks through. The square toggles preview. The red stop button interrupts a task. Use × or Ctrl+Shift+F12 to end the session. Enable optional voice and visibility shortcuts in settings. Live mode moves the actual pointer. Background input into other apps is unavailable. External and Android sessions keep the preview. On macOS, follow the permission prompt to add this app, quit and reopen. Public APIs are unchanged.
+
+Open **Settings → ViviPI → MiniSkydive / Freefall** on the desktop. Existing profiles keep MiniSkydive.
 Choose an engine and a vision model from a configured OpenAI-compatible provider or a signed-in
 VOS host with a V-Scheduler vision deployment. For manual setup, enter a base URL, model and
 key. Both use POST `<base_url>/chat/completions` with image input. Freefall requires streaming.
 Select local speech recognition or a V-Scheduler transcription model. Save, start in dry run
 and check the destination before confirming. Dry runs still send screen images to the model.
 Stop before switching engines or disabling dry run. macOS requires Screen Recording and
-Accessibility for control, plus Input Monitoring for Freefall. Enable microphone access for
+both Accessibility and Input Monitoring for live control with either engine. Enable microphone access for
 voice and restart after changing permissions. On Windows allow desktop microphone access and
 keep target apps at the same privilege level. Use Stop or close the console to end control.
 

@@ -49,12 +49,13 @@
     const localize = (el, attr) => {
       const value = el[attr];
       const prev = originals.get(el);
-      const key = prev?.text === value ? prev.key : value;
+      const raw = prev?.text === value ? prev.key : value;
+      const key = raw === 'LISTENING' && !document.getElementById('micBtn').classList.contains('mic-on') ? 'READY' : raw;
       if (!Object.hasOwn(translations, key)) return;
       const clean = key.replace(/^🎙 |^■ | \(Esc\)$/g, '');
       const fallback = locale.startsWith('zh') ? translations[key] : key;
       const text = window.controlText(locale, clean, fallback);
-      originals.set(el, {key, text});
+      originals.set(el, {key:raw, text});
       if (text !== value) el[attr] = text;
     };
     for (const el of document.querySelectorAll('.brand>span:first-child,.controls label,.controls button,.controls option[value=""],#targetSelect option,#sendBtn,#statusText')) {

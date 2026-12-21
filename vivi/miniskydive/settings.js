@@ -72,9 +72,9 @@ async function load(reuse = false) {
   data.engine ??= 'miniskydive';
   const freefall = data.engine === 'freefall';
   byId('help').textContent = t(
-    '仅支持兼容 OpenAI Chat Completions 的视觉模型。启动后屏幕内容会发送给所选模型，首次使用本地语音识别需下载模型。关闭控制台即可停止。 ',
-    'Choose a vision model compatible with OpenAI Chat Completions. Screens are sent to that model. Local speech recognition downloads weights on first use. Close the console to stop. ') +
-    (mac ? t('请允许屏幕录制、辅助功能和麦克风，授权后重启。', 'Allow Screen Recording, Accessibility and Microphone, then restart.')
+    '仅支持兼容 OpenAI Chat Completions 的视觉模型。启动后屏幕内容会发送给所选模型，首次使用本地语音识别需下载模型。关闭悬浮条或控制台即可停止。 ',
+    'Choose a vision model compatible with OpenAI Chat Completions. Screens are sent to that model. Local speech recognition downloads weights on first use. Close the bar or console to stop. ') +
+    (mac ? t('演练只需屏幕录制。实控另需辅助功能和输入监控，语音另需麦克风。', 'Dry runs need Screen Recording. Live control also needs Accessibility and Input Monitoring. Voice needs Microphone.')
       : t('请允许桌面应用使用麦克风。无法控制权限更高的窗口。', 'Allow desktop microphone access. Elevated windows cannot be controlled.'));
   const models = byId('models');
   models.replaceChildren();
@@ -111,39 +111,44 @@ async function load(reuse = false) {
     } catch { statusLine.textContent = message(); }
   };
   data.shortcuts ??= false;
-  field(models, t('全局快捷键（控制台打开期间）','Global shortcuts while the console is open'), data, 'shortcuts');
-  element(models, 'p', t('Ctrl+空格切换语音，Alt+空格显示或隐藏控制台，Alt+D 切换画笔。', 'Ctrl+Space toggles voice. Alt+Space shows or hides the console. Alt+D toggles drawing.'));
+  field(models, t('演练模式（不执行操作）','Dry run (no actions)'),data.agent,'dry_run');
+  element(models,'p',t('本机启动后显示悬浮条。关闭演练后会直接操作桌面。点 × 结束会话，紧急退出按 Ctrl+Shift+F12。','Local sessions open a floating bar. Turn off dry run to control the desktop. Use × or Ctrl+Shift+F12 to end the session.'));
+  field(models, t('全局快捷键（会话期间）','Global shortcuts during the session'), data, 'shortcuts');
+  element(models, 'p', t('Ctrl+空格切换语音，Alt+空格显示或隐藏悬浮条或控制台，Alt+D 切换画笔。', 'Ctrl+Space toggles voice. Alt+Space shows or hides the bar or console. Alt+D toggles drawing.'));
   data.captions ??= true;
   data.showOwnWindow ??= false;
   field(models, t('底部显示回复和转录字幕','Caption replies and transcripts'), data, 'captions');
-  field(models, t('允许模型看到控制台窗口','Allow the model to see the console'), data, 'showOwnWindow');
+  field(models, t('允许模型看到控制窗口','Allow the model to see control windows'), data, 'showOwnWindow');
   element(models, 'p', t('Esc 停止当前任务，连按两次暂停监听。','Esc stops the current task. Press twice to pause listening.'));
   const permissions = element(models, 'details');
   element(permissions, 'summary', t('权限与运行状态','Permissions and runtime'));
   const state = element(permissions, 'p');
   async function refresh() {
-    const current = await request('status');
+    const current = await request('status',{probe:permissions.open});
     const yes = t('已允许','Allowed'), no = t('未允许','Not allowed');
     state.textContent = [current.running ? t('运行中','Running') : t('未运行','Stopped'),
       t('麦克风 ','Microphone ') + t(({granted:yes,denied:no,'not-determined':'待授权',restricted:'受限制',unknown:'未知'})[current.mic] || current.mic, current.mic),
+      ...(mac && current.input != null ? [t('输入监控 ','Input Monitoring ') + (current.input ? yes : no)] : []),
       ...(mac ? [t('屏幕录制 ','Screen Recording ') + (current.screen ? yes : no),
         t('辅助功能 ','Accessibility ') + (current.access ? yes : no)] : [])].join(' · ');
   }
+  permissions.ontoggle = () => { if (permissions.open) void refresh(); };
   const actions = { refresh:t('刷新','Refresh'), mic:t('麦克风','Microphone') };
   if (mac) {
-    if (freefall) actions.input = t('输入监控','Input Monitoring');
+    actions.input = t('输入监控','Input Monitoring');
     actions.access = t('辅助功能','Accessibility');
     actions.screen = t('屏幕录制','Screen Recording');
   }
   for (const [action, label] of Object.entries(actions)) {
     const button = element(permissions, 'button', label);
     button.type = 'button';
-    button.onclick = () => action === 'refresh' ? refresh() : request('permissions', action);
+    button.onclick = () => action === 'refresh' ? refresh() : request('permissions', {kind:action,zh});
   }
   await refresh();
   const help = element(models, 'details');
   element(help, 'summary', t('使用与 API','Usage and API'));
-  element(help, 'p', t('先选模型并保留演练模式，点击启动，确认模型后输入任务。实控前关闭演练，关闭控制台并重新启动。运行记录保存在 runs dir 指定的位置，可能包含屏幕和语音转录。', 'Choose a model and start in dry run. Confirm the destination and enter a task. For live control, turn off dry run and restart the console. The runs dir can contain screen history and transcripts.'));
+  element(help, 'p', t('先选模型并保留演练模式，点击启动，确认模型后输入任务。实控前关闭演练，关闭悬浮条或控制台并重新启动。运行记录保存在 runs dir 指定的位置，可能包含屏幕和语音转录。', 'Choose a model and start in dry run. Confirm the destination and enter a task. For live control, turn off dry run and restart the console. The runs dir can contain screen history and transcripts.'));
+  element(help,'p',t('拖动引擎名称可移动悬浮条。单击麦克风切换语音。画笔、箭头和圆圈用于主屏标注，再点同一工具恢复桌面操作。方框切换预览。红色方块中断任务，× 结束会话。','Drag the engine name to move the bar. Toggle voice with the microphone. Click the active pen, arrow or circle again to return to desktop control. The square toggles preview. Red stops the task. × ends the session.'));
   element(help, 'p', t('桌面功能使用私有会话，不开放公共控制 API。视觉接口为 POST <base_url>/chat/completions，要求支持 image_url。HTTP 语音识别向 endpoint 发送含 file 和 model 的 multipart/form-data。手动填写时使用独立的 Bearer 密钥。', 'Desktop sessions are private. No public control API is exposed. POST <base_url>/chat/completions requires image_url. HTTP ASR posts multipart/form-data with file and model to endpoint. Use separate Bearer keys for manual configuration.'));
   element(help, 'p', t('切换引擎前先停止会话。Freefall 仅使用本机桌面，要求流式返回，拒绝需要额外确认的操作。外部连接、备用模型、手机和长期记忆仅用于 MiniSkydive。', 'Stop the session before switching. Freefall uses a local desktop and a streaming model. Actions needing further confirmation are denied. External sessions, fallback models, phones and long-term memory apply only to MiniSkydive.'));
   const fields = byId('fields');
@@ -154,6 +159,7 @@ async function load(reuse = false) {
     element(details, 'summary', title);
     details.open = group === 'agent';
     for (const key of Object.keys(defaults[group])) {
+      if (group === 'agent' && key === 'dry_run') continue;
       if (freefall && group === 'agent' && !['dry_run','max_steps_per_task'].includes(key)) continue;
       if (freefall && group === 'llm' && !['base_url','model','action_max_tokens'].includes(key)) continue;
       const label = key === 'dry_run' ? t('演练模式（不执行操作）','Dry run (no actions)') :
@@ -174,13 +180,19 @@ async function load(reuse = false) {
     button.onclick = async () => {
       button.disabled = true;
       try {
+        if (key === 'permissions') {
+          permissions.open = true;
+          await refresh();
+          permissions.scrollIntoView({block:'center'});
+          return;
+        }
         if (key === 'refresh') return await load();
         if (['save','start'].includes(key) && !document.querySelector('form').reportValidity()) return;
         statusLine.textContent = '…';
         const result = await request(key, data);
         await refresh();
         statusLine.textContent = result === 'busy' ? t('请先停止当前会话，再启动所选引擎。','Stop the active session before starting the selected engine.') :
-          result === 'permissions' ? byId('help').textContent : result === false ? '' :
+          result === 'permissions' ? t('授权后完全退出并重新打开应用，再点启动。','Quit and reopen after granting access, then start again.') : result === false ? '' :
           key === 'save' ? t('已保存，重启控制台后生效','Saved. Restart the console to apply.') :
           key === 'stop' ? t('已停止','Stopped') : '';
       } catch { statusLine.textContent = message(); }

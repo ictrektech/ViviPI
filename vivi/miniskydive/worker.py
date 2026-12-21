@@ -108,6 +108,17 @@ async def run():
     if engine == "freefall":
         server.CONSOLE_HTML = server.CONSOLE_HTML.replace("MiniSkydive Console", "Freefall").replace(
             '<select id="targetSelect">', '<select id="targetSelect" disabled>')
+    if config.get("floating"):
+        # No polling or ADB scans during local control. Preview is opt-in.
+        for old, new in [
+            ('src="/v1/device/screenshot.jpg"', ''),
+            ('function refreshScreen() {', 'function refreshScreen() { if (!document.body.classList.contains("preview")) return;'),
+            ('loadDeviceInfo();\nconnectWS();', 'connectWS();'),
+            ('if (e.key === "Enter") sendPrompt();', 'if (e.key === "Enter" && !e.isComposing) sendPrompt();'),
+        ]:
+            if old not in server.CONSOLE_HTML:
+                raise RuntimeError("Console protocol changed")
+            server.CONSOLE_HTML = server.CONSOLE_HTML.replace(old, new)
     routes = {"/console", "/v1/device", "/v1/device/screenshot.jpg", "/v1/session"}
 
     async def private(scope, receive, send):
@@ -146,6 +157,15 @@ if __name__ == "__main__":
     if "--verify-freefall" in sys.argv:
         from verify_brain import verify
         asyncio.run(verify())
+    elif "--permissions" in sys.argv and sys.platform == "darwin":
+        import Quartz
+        from skydive_agent.actions.executor import check_macos_permissions
+        permissions = check_macos_permissions()
+        print(json.dumps({
+            "screen": permissions["screen_recording"],
+            "access": permissions["accessibility"],
+            "input": bool(Quartz.CGPreflightListenEventAccess()),
+        }))
     elif "--schema" in sys.argv:
         print(json.dumps(defaults()))
     else:

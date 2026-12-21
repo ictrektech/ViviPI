@@ -1,6 +1,7 @@
 import { createAsyncContinuationServices } from "./runtime/subagent-continuations";
 import {
   app,
+  autoUpdater,
   BrowserWindow,
   ipcMain,
   powerMonitor,
@@ -1005,6 +1006,14 @@ const localApps: LocalAppCatalog = {
   isScanning: () => localAppsCatalog?.isScanning() ?? true,
   diagnostics: () => localAppsCatalog?.diagnostics() ?? [],
 };
+
+// The signed macOS update already received explicit restart consent.
+if (process.platform === "darwin") {
+  autoUpdater.on("before-quit-for-update", () => {
+    shutdownState.quitConfirmed = true;
+    shutdownState.quitting = true;
+  });
+}
 
 function registerIpc() {
   return registerIpcHandlers({

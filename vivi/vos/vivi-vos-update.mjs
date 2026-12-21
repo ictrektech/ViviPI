@@ -42,7 +42,10 @@ export function installer({ payload, signature }, platform, arch, key = publicKe
   const name = 'ViviPI-' + version + '-' + suffix;
   const digest = hashes[name];
   if (!/^[a-f0-9]{64}$/.test(digest)) throw new Error('Missing installer checksum');
-  return { version, name, digest };
+  const zipName = name.replace(/\.dmg$/,'.zip');
+  const zip = platform === 'darwin' && /^[a-f0-9]{64}$/.test(hashes[zipName])
+    ? {version,name:zipName,digest:hashes[zipName]} : undefined;
+  return { version, name, digest, zip };
 }
 
 async function retrieve(fetch, path, timeout, consume) {
@@ -102,5 +105,52 @@ export function download(fetch, { version, name, digest }, file, progress) {
       if (error.code !== 'EEXIST') await rm(file, { force: true });
       throw error;
     }
+  });
+}
+
+// Squirrel.Mac verifies the installed application's designated signing requirement.
+// Serve only the signed release's verified ZIP, over a single-use private feed.
+export async function stageMacUpdate(updater, file, release) {
+  const {createServer} = await import('node:http');
+  const {randomUUID} = await import('node:crypto');
+  const {readFile} = await import('node:fs/promises');
+  const bytes = await readFile(file);
+  if (createHash('sha256').update(bytes).digest('hex') !== release.digest) throw new Error('Update changed');
+  const route = '/' + randomUUID();
+  await new Promise((resolve,reject) => {
+    const server = createServer((req,res) => {
+      const host = '127.0.0.1:' + server.address().port;
+      if (req.headers.host !== host || !['GET','HEAD'].includes(req.method)) return res.writeHead(403).end();
+      if (req.url === route) {
+        res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});
+        res.end(JSON.stringify({url:'http://'+host+route+'/app.zip',name:release.version}));
+      } else if (req.url === route+'/app.zip') {
+        res.writeHead(200,{'Content-Type':'application/zip','Content-Length':bytes.length});
+        res.end(bytes);
+      } else res.writeHead(404).end();
+    });
+    const fail = error => finish(error instanceof Error ? error : new Error('Update unavailable'));
+    const ready = () => finish();
+    const timer = setTimeout(()=>fail(new Error('Update staging timed out')),180000);
+    function finish(error) {
+      clearTimeout(timer);
+      server.close();
+      server.closeAllConnections();
+      updater.off('error',fail);
+      updater.off('update-not-available',fail);
+      updater.off('update-downloaded',ready);
+      if (error) reject(error);
+      else resolve();
+    }
+    server.once('error',fail);
+    updater.once('error',fail);
+    updater.once('update-not-available',fail);
+    updater.once('update-downloaded',ready);
+    server.listen(0,'127.0.0.1',()=>{
+      try {
+        updater.setFeedURL({url:'http://127.0.0.1:'+server.address().port+route});
+        updater.checkForUpdates();
+      } catch (error) { fail(error); }
+    });
   });
 }

@@ -1,4 +1,6 @@
-import { app, BrowserWindow, desktopCapturer, dialog, globalShortcut, ipcMain, safeStorage, shell, systemPreferences } from 'electron';
+import { explainPermission, preflight, workerAccess } from './permissions.mjs';
+import { floatingOptions, isLayer, mountBar } from './desktop.mjs';
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, safeStorage, shell, systemPreferences } from 'electron';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
@@ -12,9 +14,10 @@ const page = join(base, 'settings.html');
 const directory = join(app.getPath('userData'), 'MiniSkydive');
 const file = join(directory, 'settings.bin');
 const mac = process.platform === 'darwin';
+const exe = join(base, 'runtime', 'MiniSkydive', mac ? 'MiniSkydive' : 'MiniSkydive.exe');
 const panels = new Map();
 let settingsWindow, consoleWindow, worker, pending;
-export const ownsMini = win => Boolean(win && (win === settingsWindow || win === consoleWindow));
+export const ownsMini = win => Boolean(win && (isLayer(win) || win === settingsWindow || win === consoleWindow));
 
 export function attachMini(wc, bridge, codeDir, blocked = () => false, providers) {
   panels.set(wc, { bridge, codeDir, blocked, providers });
@@ -40,7 +43,7 @@ export function updateLocale(locale) {
 
 export function showMini(bridge, codeDir, locale, providers) {
   updateLocale(locale);
-  if (settingsWindow) return settingsWindow.focus();
+  if (settingsWindow) { settingsWindow.show(); return settingsWindow.focus(); }
   settingsWindow = new BrowserWindow({ width: 760, height: 790, title: 'MiniSkydive / Freefall',
     webPreferences: { sandbox: true, contextIsolation: true, preload: join(base, 'preload.cjs'),
       additionalArguments: ['--vivi-language=' + locale] } });
@@ -57,8 +60,10 @@ app.on('before-quit', stop);
 
 async function launch(config) {
   setConsoleLanguage(config.locale || (config.zh ? 'zh' : 'en'));
+  const local = !config.websocket && ['auto',mac ? 'macos':'windows'].includes(config.agent.device_target);
+  config.floating = local;
   const nonce = randomUUID();
-  const exe = join(base, 'runtime', 'MiniSkydive', mac ? 'MiniSkydive' : 'MiniSkydive.exe');
+
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
     /^(home|userprofile|systemroot|windir|appdata|localappdata|path|temp|tmp|tmpdir|lang|comspec)$/i.test(key)));
   const child = spawn(exe, [], { cwd: directory, env, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
@@ -80,14 +85,23 @@ async function launch(config) {
   if (worker !== child) return;
   const host = '127.0.0.1:' + port;
   const win = new BrowserWindow({ width: 860, height: 670, title: config.engine === 'freefall' ? 'Freefall' : 'MiniSkydive',
-    webPreferences: { sandbox: true, contextIsolation: true, partition: 'mini-' + randomUUID() } });
+    ...(local && floatingOptions()),
+    webPreferences: { sandbox: true, contextIsolation: true, ...(local && {preload: join(base,'bar.cjs')}), partition: 'mini-' + randomUUID() } });
   consoleWindow = win;
   win.setContentProtection(!config.showOwnWindow);
   const wc = win.webContents;
   wc.on('will-navigate', event => event.preventDefault());
   wc.setWindowOpenHandler(() => ({ action: 'deny' }));
-  wc.session.setPermissionRequestHandler((sender, permission, callback, details) =>
-    callback(sender === wc && permission === 'media' && details.mediaTypes?.every(type => type === 'audio') === true));
+  wc.session.setPermissionRequestHandler((sender, permission, callback, details) => {
+    if (sender !== wc || permission !== 'media' || !details.mediaTypes?.length ||
+        !details.mediaTypes.every(type => type === 'audio')) return callback(false);
+    if (!mac) return callback(true);
+    void systemPreferences.askForMediaAccess('microphone').then(ok => {
+      if (wc.isDestroyed()) return;
+      callback(ok);
+      if (!ok) void explainPermission('mic',consoleLanguage?.startsWith('zh'));
+    }, () => callback(false));
+  });
   wc.session.webRequest.onBeforeSendHeaders((details, callback) => {
     const url = new URL(details.url);
     if (url.host !== host || !['ws:', 'http:'].includes(url.protocol)) return callback({ cancel: true });
@@ -95,7 +109,9 @@ async function launch(config) {
   });
   const shortcuts = [];
   function register(key, callback) {
-    if (globalShortcut.register(key, callback)) shortcuts.push(key);
+    if (!globalShortcut.register(key, callback)) return false;
+    shortcuts.push(key);
+    return true;
   }
   win.once('closed', () => {
     for (const key of shortcuts) globalShortcut.unregister(key);
@@ -104,14 +120,19 @@ async function launch(config) {
   });
   await win.loadURL('http://' + host + '/console');
   if (!win.isDestroyed()) await wc.executeJavaScript('document.documentElement.lang = ' + JSON.stringify(consoleLanguage) + ';\n' + await readFile(join(base, 'locale.js'), 'utf8') + '\n' + await readFile(join(base, 'draw.js'), 'utf8'));
+  if (local && !win.isDestroyed()) {
+    await mountBar(win, config, register);
+    settingsWindow?.hide();
+  }
   if (config.shortcuts && !win.isDestroyed()) {
+    const previousCount = shortcuts.length;
     register('Alt+Space', () => win.isVisible() ? win.hide() : win.show());
     register('Control+Space', () => { void wc.executeJavaScript('document.getElementById("micBtn").click()'); });
     register('Alt+D', () => {
       win.show();
-      void wc.executeJavaScript('document.getElementById("mini-draw").click()');
+      void wc.executeJavaScript('(document.getElementById("pen") || document.getElementById("mini-draw")).click()');
     });
-    if (shortcuts.length < 3) dialog.showErrorBox('MiniSkydive', config.zh
+    if (shortcuts.length - previousCount < 3) dialog.showErrorBox('MiniSkydive', config.zh
       ? '部分快捷键已被系统占用，请使用控制台按钮。' : 'Some shortcuts are already in use. Use the console buttons.');
   }
 }
@@ -121,18 +142,19 @@ ipcMain.handle('vivi:mini', async (event, action, input) => {
   if (!owner || !event.senderFrame || event.senderFrame !== event.sender.mainFrame ||
       event.senderFrame.url !== pathToFileURL(page).href) throw new Error('Local settings required');
   if (action === 'stop') return stop();
-  if (action === 'status') return {
-    running: Boolean(consoleWindow),
-    screen: !mac || systemPreferences.getMediaAccessStatus('screen') === 'granted',
-    access: !mac || systemPreferences.isTrustedAccessibilityClient(false),
-    mic: systemPreferences.getMediaAccessStatus('microphone'),
-  };
+  if (action === 'status') {
+    const actual = mac && input?.probe ? await workerAccess(exe) : {};
+    return {
+      input:actual.input,
+      running: Boolean(consoleWindow),
+      screen: !mac || (actual.screen !== false && systemPreferences.getMediaAccessStatus('screen') === 'granted'),
+      access: !mac || (actual.access !== false && systemPreferences.isTrustedAccessibilityClient(false)),
+      mic: systemPreferences.getMediaAccessStatus('microphone'),
+    };
+  }
   if (action === 'permissions') {
-    if (mac && input === 'input') return shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent');
-    if (mac && input === 'mic') return shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone');
-    if (mac && input === 'access') return shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility');
-    if (mac) systemPreferences.isTrustedAccessibilityClient(true);
-    return shell.openExternal(mac ? 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture' : 'ms-settings:privacy-microphone');
+    if (mac) return explainPermission(['access','input','mic'].includes(input?.kind) ? input.kind : 'screen', (input?.zh ?? consoleLanguage?.startsWith('zh')));
+    return shell.openExternal('ms-settings:privacy-microphone');
   }
   if (owner.blocked()) throw new Error('enterprise_mode');
   if (action === 'load') {
@@ -210,23 +232,14 @@ ipcMain.handle('vivi:mini', async (event, action, input) => {
         input.agent.allow_slow_bash ? 'Shell enabled' : '', input.llm.fallback_base_url].filter(Boolean).join('\n'),
       buttons: zh ? ['取消','启动'] : ['Cancel','Start'], defaultId: 0, cancelId: 0 });
     if (!result.response || event.sender.isDestroyed()) return false;
-    if (mac && ['macos','auto'].includes(input.agent.device_target)) {
-      if (systemPreferences.getMediaAccessStatus('screen') === 'not-determined') {
-        await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: {width: 0, height: 0} }).catch(() => []);
-      }
-      if (systemPreferences.getMediaAccessStatus('screen') !== 'granted') {
-        await shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture');
-        return 'permissions';
-      }
-      if (!input.agent.dry_run && !systemPreferences.isTrustedAccessibilityClient(true)) {
-        await shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility');
-        return 'permissions';
-      }
-    }
+    const missing = await preflight(input,exe);
+    if (missing) return missing;
+    if (event.sender.isDestroyed()) return false;
     if (input.llm.fallback_base_url && !input.fallback && input.token &&
         new URL(input.llm.fallback_base_url).origin !== url.origin) throw new Error('Separate fallback key required');
     if (owner.blocked()) throw new Error('enterprise_mode');
     await launch(input);
+    if (input.floating && !settingsWindow && !event.sender.isDestroyed()) event.sender.getOwnerBrowserWindow()?.minimize();
     return true;
   } catch { stop(); throw new Error('MiniSkydive startup failed'); }
   finally { pending = false; }
