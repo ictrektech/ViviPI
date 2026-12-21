@@ -105,92 +105,13 @@ final emptiness. Failed preflight never grants cleanup ownership. No production
 Desktop profile, model call or executable capability is used. Output records
 the candidate/base and Host binary hash; uncommitted task changes are explicit.
 
-## Continuous integration
+## ViviPI desktop release
 
-`.github/workflows/ci.yml` includes these jobs on pushes to `main`, on pull requests,
-and on manual dispatch, skipping both when a change touches only `docs/**` or
-`**/*.md`:
-
-- **JS build / typecheck / lint / test** — `pnpm install --frozen-lockfile`,
-  `pnpm build:js`, `pnpm --filter @pi-desktop/desktop typecheck`, `pnpm lint`,
-  `pnpm -r --if-present test`
-- **Rust host-core test** — `cargo test -p host-core --locked`
-
-After applicable checks succeed, `pi-pr-review.cjs` prepares a review plan
-(`pi-review-plan.json`), change inventory, and patch excerpts. On small and
-medium PRs (up to 30 changed code files), full reviews run the four dimensions
-(`correctness`, `security`, `data`, `docs`). On larger PRs,
-`pi-review-shards.cjs` partitions code changes into up to six domain shards plus
-`docs`, each with its own scoped prompt and budget. After a completed full
-baseline, `pi-review-state.cjs` loads the prior bot-authored Review Ledger
-(`<!-- pi-review-ledger:v1 ... -->`), compares Git blob SHAs to isolate newly
-changed files across rebases and `main` merges, and switches bounded follow-up
-pushes to targeted `verify` (closing prior tracked `F-xx` findings) and `delta`
-(or `docs`) stages with convergence guards. Maintainers with write/admin access
-can force a full pass with `@pi full-review` or dismiss an item with
-`@pi dismiss F-xx`. Each inspection uses `pi-review-repository.mjs` from the
-trusted checkout to read Git objects at `REVIEW_BASE` and `REVIEW_HEAD`, not
-the runner filesystem, and records only literal tracked paths read/diffed for
-deterministic coverage accounting. `pi-review-report.cjs` extracts final
-Markdown (stripping internal structured ledger blocks and rejecting leaked tool
-traces) from the Pi execution file; only the stage report is uploaded, not the
-event log. Run `node --test scripts/pi-pr-review.test.mjs` to test the gate,
-ledger state, sharding, repository queries and publication with local fixtures
-and no provider credentials.
-
-`pi-review-budget.mjs` uses Pi's `turn_end` hook to retire `review_repo`
-before the final answer. Generic filesystem tools cannot provide the same
-pinned Git views. Use `start` and `limit` for precise windows; the default
-pages are 160 source lines, 20 search hits or 80 diff lines. Inspect the
-folded usage section for actual turns, tool calls, partial counts and USD
-estimates from `.github/pi-models.json` `pricing`. The section credits
-`pi-agent-action` as the runner. If
-an inspection fails, use **Re-run failed jobs** on the original run while
-its one-day artifacts are available, rather than rerunning all inspections.
-
-For budget comparisons, replay the same ordered `tool_execution_start`
-arguments against the same two Git objects. Compare tool output bytes,
-distinct files read and whether the originally cited head lines were in the
-returned read windows. Keep parallel calls in their original turn. These
-measure retrieval, not model quality, billed tokens or provider latency.
-
-For example, the #2732 replay used the 898 recoverable queries from run
-`49804368043` at base `a3490a444025` and head `5104d867c982`. The original
-windows returned 5,294,487 bytes across 118 distinct files read. The large
-budget returned 2,365,039 bytes in 523 queries across 98 files. Across the
-four inspections it still reached all 13 cited source locations in comment
-`7772420801`; applying the shorter 32-turn budget to every inspector with
-the same new windows reached only 10. This is a replay of fixed queries,
-not a live comparison of the resulting findings.
-
-For a PR with a supported visible control, `pi-ui-paths.cjs` supplies the same
-`PI_UI_TARGETS` JSON to both isolated `pi-ui-capture.mjs` runs and the offline
-comparison job. `node scripts/pi-ui-demo.mjs <root> <surface> <base-sha> <head-sha>`
-reads `<root>/before` and `<root>/after` and writes `<root>/preview` only if
-the captured controls match the change. Use a fresh output root per surface.
-See [the PR evidence rules](../docs/spec/06-delivery/03-ai-development-workflow.md)
-for supported destinations and when screenshots must be supplied manually.
-
-`.github/workflows/docs-check.yml` covers the paths `ci.yml` ignores: it runs
-`pnpm docs:check` (the docs locale pair check) when `docs/**`, the READMEs, the
-shared changelog sources, or the check scripts change. `check:release-docs` is
-deliberately not in CI because release branches must pass it with the stable
-version explicitly supplied for a prerelease preview.
-
-`.github/workflows/release.yml` builds on a `v*.*.*` tag. A `verify` job first
-repeats the `ci.yml` checks (a tag push does not trigger `ci.yml`), and the
-build matrix waits for it. Each platform runner then
-validates the tag against `apps/desktop/package.json` before packaging, then
-runs the native `dist:mac`, `dist:win`, or `dist:linux` command. The Linux
-job uses Ubuntu 22.04 so host-core stays on glibc 2.35, then
-`scripts/check-linux-host-glibc.mjs` refuses a binary that needs a newer
-glibc. Each Linux runner (native x64 and arm64) also exports the exact
-app.asar from its own unpacked tree as a versioned release asset; the macOS
-matrix covers arm64 and Intel x64 and
-the publish job assembles the GitHub Release. Tag builds Developer ID-sign,
-notarize, and staple macOS artifacts; `workflow_dispatch` may set
-`sign_macos: false` only for unsigned debug artifacts. See the [release
-runbook](../docs/spec/06-delivery/06-release-runbook.md).
+Run `scripts/update_version.sh` from a clean main checkout after updating the
+workspace version. The sole workflow, `.github/workflows/vivipi.yml`, builds
+native macOS and Windows packages. Dispatch main for validation only. A
+`vivipi-v*` tag enables signing and publication after verification.
+The upstream project’s automation is excluded from sync. See [UPSTREAM](../UPSTREAM).
 
 ### Packaged startup regression
 
