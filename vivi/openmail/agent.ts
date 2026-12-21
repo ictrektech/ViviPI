@@ -1,3 +1,4 @@
+import { hasLogin, getPassword } from './accounts-store'
 import { randomUUID } from 'node:crypto'
 import { dialog } from 'electron'
 import { detectProviderByEmail, providerEntry } from '../shared/settings'
@@ -53,7 +54,7 @@ function recipients(list) {
   return (list ?? []).map(item => ({address:email(typeof item==='string'?item:item.address),name:null}))
 }
 function draft(value) {
-  const {accountId,subject='',bodyText='',inReplyToMessageId} = value
+  const {accountId='',subject='',bodyText='',inReplyToMessageId} = value
   if (typeof accountId !== 'string' || typeof subject !== 'string' || typeof bodyText !== 'string' ||
       /[\r\n]/.test(subject) || (inReplyToMessageId != null && !/^[^\s<>]+$/.test(inReplyToMessageId)))
     throw Error('invalid_draft')
@@ -62,7 +63,7 @@ function draft(value) {
 export async function dispatch({action,args=[]},win,zh,handlers) {
   if (busy) throw Error('busy')
   if (!Array.isArray(args) || typeof action !== 'string') throw Error('invalid_request')
-  if (action === 'help') return ['draft:update','draft:discard','draft:send', ...[...handlers.keys()].filter(allowed)]
+  if (action === 'help') return ['accounts:prepareSend','draft:update','draft:discard','draft:send', ...[...handlers.keys()].filter(allowed)]
   const call = (key,...values) => handlers.get(key)({sender:win.webContents},...values)
   busy = true
   try {
@@ -71,28 +72,51 @@ export async function dispatch({action,args=[]},win,zh,handlers) {
       display(win,null)
       return {status:'discarded'}
     }
-    if (['draft:update','draft:send','messages:send'].includes(action)) {
+    if (['accounts:prepareSend','draft:update','draft:send','messages:send'].includes(action)) {
+      const accounts = await call('accounts:list')
+      const setup = account => {
+        display(win,{zh,phase:'setup',accountId:account?.id,addr:account?.email})
+        return {status:'configuration_required',step:account?'repair_account':'add_account'}
+      }
+      if (!accounts.length) return setup()
+      if (action === 'accounts:prepareSend') {
+        const id = args[0]
+        const selected = id ? accounts.find(a=>a.id===id) : accounts.length===1 ? accounts[0] : null
+        if (id && !selected) throw Error('unknown_account')
+        if (selected && !await hasLogin(selected.id)) return setup(selected)
+        return {status:'choose_sender',count:accounts.length}
+      }
       if (action === 'draft:send' && (!preview?.draftId || preview.draftId !== args[0] ||
           !['writing','cancelled'].includes(preview.phase))) throw Error('invalid_draft')
       const mail = draft(action === 'draft:send' ? preview.mail : args[0])
-      const account = (await call('accounts:list')).find(a=>a.id===mail.accountId)
-      if (!account) throw Error('unknown_account')
-      const item = {zh,mail,from:account.email,phase:'writing',draftId:randomUUID()}
+      const account = mail.accountId ? accounts.find(a=>a.id===mail.accountId) : accounts.length===1 ? accounts[0] : null
+      if (mail.accountId && !account) throw Error('unknown_account')
+      if (account && !await hasLogin(account.id)) return setup(account)
+      const item = {zh,mail,from:account?.email,phase:'writing',draftId:randomUUID()}
       if (action === 'draft:update') {
         display(win,item)
         return {status:'preview',draftId:item.draftId}
       }
       if (!mail.to.length) throw Error('missing_recipient')
-      if (!await ask(win,{...item,phase:'review'})) {
+      const senders = accounts.map(({id,email,label})=>({id,email,label}))
+      const selected = await ask(win,{...item,senders,phase:'review'})
+      if (!selected) {
         display(win,{...item,phase:'cancelled',draftId:action === 'draft:send' ? args[0] : item.draftId})
         return {status:'cancelled'}
       }
+      const sender = senders.find(a=>a.id===selected)
+      const fresh = (await call('accounts:list')).find(a=>a.id===selected)
+      if (!sender || !fresh || sender.email!==fresh.email) throw Error('unknown_account')
+      if (!await hasLogin(selected) || !await getPassword(selected,'mailSend').catch(()=>null)) return setup(fresh)
+      mail.accountId = selected
+      item.from = sender.email
       display(win,{...item,phase:'sending'})
       try {
         await call('messages:send',mail)
         display(win,{...item,phase:'sent'})
-        return {status:'sent'}
-      } catch {
+        return {status:'sent',accountId:selected,from:sender.email}
+      } catch (error) {
+        if (error?.code==='EAUTH' || error?.responseCode===535) return setup(fresh)
         display(win,{...item,phase:'failed'})
         throw Error('send_unconfirmed')
       }

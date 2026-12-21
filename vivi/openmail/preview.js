@@ -25,18 +25,34 @@ function render(item) {
       border:1px solid #8885;overflow-wrap:anywhere; -webkit-app-region:no-drag }
     strong {display:block;font-size:16px;margin-bottom:12px}
     pre {white-space:pre-wrap;font:inherit;border-block:1px solid #8884;padding:12px 0}
-    button,input {font:inherit;border:1px solid #8886;border-radius:8px;padding:6px 14px;background:transparent;color:inherit}
-    input {width:100%;box-sizing:border-box;margin:12px 0}
+    button,input,select {font:inherit;border:1px solid #8886;border-radius:8px;padding:6px 14px;background:transparent;color:inherit}
+    input,select {width:100%;box-sizing:border-box;margin:12px 0}
     button {cursor:pointer;margin-right:8px}button:last-child {background:#2362c2;color:white}
   `)
-  const labels = {writing:['正在起草','Writing'],review:['请核对后发送','Review before sending'],
+  const labels = {setup:['需要配置发件邮箱','Set up a sender'],writing:['正在起草','Writing'],review:['请核对后发送','Review before sending'],
     sending:['正在发送','Sending'],sent:['已发送','Sent'],cancelled:['已取消发送','Cancelled'],
     failed:['发送结果未知，请检查已发送邮件','Send unconfirmed. Check Sent.'],
     credentials:['请在本机输入邮箱授权码或密码','Enter the app password on this device']}
   add('strong','Agent · '+labels[phase][zh?0:1])
-  let password
+  let password, sender
+  if (phase === 'setup') {
+    add('p',zh?'请先配置邮箱地址、登录用户名和密码或客户端授权码。请勿在聊天中输入密码。':'Set up your email address, login and password or app password in Mail. Never enter passwords in chat.')
+    if (item.addr) add('p',item.addr)
+    add('button',zh?'稍后':'Later').onclick = () => { host.hidden = true }
+    add('button',item.accountId?(zh?'检查账户':'Check account'):(zh?'添加邮箱账户':'Add account')).onclick = () => {
+      host.hidden = true
+      location.hash = '/settings/accounts?' + (item.accountId?'inspect='+encodeURIComponent(item.accountId):'add='+Date.now())
+    }
+    return
+  }
   if (mail) {
-    add('div',(zh?'发件人　':'From  ')+item.from)
+    if (phase === 'review') {
+      add('div',zh?'请选择并确认本次发件账户':'Select the sending account for this message')
+      sender = add('select')
+      sender.setAttribute('aria-label',zh?'发件邮箱':'Sending account')
+      sender.add(new Option(zh?'选择发件邮箱':'Choose sender',''))
+      for (const a of item.senders) sender.add(new Option(a.label ? a.label+' · '+a.email : a.email,a.id))
+    } else add('div',(zh?'发件人　':'From  ')+(item.from || (zh?'发送前选择':'Choose before sending')))
     for (const [key,label] of [['to',zh?'收件人':'To'],['cc',zh?'抄送':'Cc']])
       if (mail[key].length) add('div',label+'　'+mail[key].map(a=>a.address).join(', '))
     add('b',mail.subject)
@@ -56,7 +72,13 @@ function render(item) {
   }
   if (id) {
     add('button',zh?'取消':'Cancel').onclick = () => answer(null)
-    add('button',password?(zh?'继续':'Continue'):(zh?'确认发送':'Send')).onclick = () => {
+    const confirm = add('button',password?(zh?'继续':'Continue'):(zh?'确认发送':'Send'))
+    if (sender) {
+      confirm.disabled = true
+      sender.onchange = () => { confirm.disabled = !sender.value }
+    }
+    confirm.onclick = () => {
+      if (sender) return sender.value && answer(sender.value)
       if (!password || password.value) answer(password ? password.value : true)
     }
   } else add('button',zh?'收起':'Hide').onclick = () => {

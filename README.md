@@ -924,10 +924,14 @@ and Chat Completions support, refresh the provider connection and reload the lis
 
 点击左侧「邮箱」打开 OpenMail，添加账户后即可收信、搜索、撰写和管理文件夹。界面跟随主应用语言（中文或英文）。使用 ictrek.com 完整邮箱地址时自动选择阿里企业邮，IMAP 用 imap.qiye.aliyun.com 的 993 端口，SMTP 用 smtp.qiye.aliyun.com 的 465 端口，均启用 TLS。登录失败时检查客户端访问权限与授权码。只在邮箱窗口输入密码或授权码。
 
+准备发信时若提示配置，请点击「添加邮箱账户」或「检查账户」，在邮箱中补齐地址、登录名和授权码，再回到聊天继续。每次发送都需要手动选择发件邮箱，即使只配置了一个账户。
+
 在聊天里说「找今天的报价邮件并起草回复，先别发送」。邮箱显示逐段更新的草稿，发送前请核对发件人、收件人、抄送和正文。在邮箱设置的外观页可查看技能说明。桌面 openmail 技能使用本机带令牌的 POST /openmail 接口。提交 JSON，例如 `{"action":"help"}` 列出操作，`{"action":"accounts:list"}` 列出账户。args 是按顺序传递的参数数组。draft:update 返回临时 draftId，draft:send 和 draft:discard 需要最新编号。预览不会自动保存到服务器。发送结果不明时请先检查已发送邮件。
 
 ## Desktop mail
 
 Open Mail in the left sidebar to add accounts, read, search, compose and organize messages in OpenMail. The interface follows the host language (Chinese or English). Full ictrek.com addresses select Alibaba enterprise mail over TLS using imap.qiye.aliyun.com on 993 and smtp.qiye.aliyun.com on 465. If sign-in fails, check client access and your app password. Enter credentials only in Mail.
+
+If prompted, choose Add account or Check account, complete the email, login and app password in Mail and resume in chat. Explicitly select a sender at every send confirmation, even with one account.
 
 Ask in chat, “Find today’s quotes and draft a reply without sending.” Watch the preview update paragraph by paragraph. Check the sender, recipients, Cc and body before approving delivery. See Appearance in Mail settings for skill help. The desktop openmail skill uses bearer-authenticated loopback POST /openmail with JSON. Use `{"action":"help"}` for operations or `{"action":"accounts:list"}` for accounts. Supply ordered arguments in args. Use the latest temporary draftId from draft:update for draft:send or draft:discard. Previews do not sync to server drafts. Check Sent before retrying an uncertain delivery.

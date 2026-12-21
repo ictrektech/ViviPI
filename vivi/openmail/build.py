@@ -52,6 +52,18 @@ patch('src/main/permission-gate.ts', "  if (!supports('localNetwork')) return ta
   if (!supports('localNetwork')) return task()''')
 with (root/'src/main/permission-gate.ts').open('a',encoding='utf8') as f:
     f.write("\nimport { checkNetwork } from './vivi-shell'\n")
+patch('src/main/accounts-store.ts', 'export async function list(): Promise<Account[]> {', """export async function hasLogin(id: string): Promise<boolean> {
+  const account = (await read()).accounts.find(row=>row.id===id)
+  const present = (value?: string) => Boolean(value?.trim() && !['null','undefined'].includes(value.trim()))
+  return present(account?.email) && present(account?.username || account?.email) && present(account?.encryptedPassword)
+}
+
+export async function list(): Promise<Account[]> {""")
+patch('src/renderer/src/components/accounts-section.tsx','  const inspect = search.get(\'inspect\')', """  useEffect(() => {
+    if (search.has('add')) document.getElementById('vivi-add-account')?.click()
+  }, [search])
+  const inspect = search.get('inspect')""")
+patch('src/renderer/src/components/accounts-section.tsx','<Button size="sm">\n              <PlusIcon />','<Button id="vivi-add-account" size="sm">\n              <PlusIcon />')
 patch('src/shared/providers.generated.ts', "labelKey: 'accounts.providerAliyunEnt',\n    group: 'china',\n    domains: []",
       "labelKey: 'accounts.providerAliyunEnt',\n    group: 'china',\n    domains: ['ictrek.com']")
 patch('src/preload/index.ts',"import { electronAPI } from '@electron-toolkit/preload'",'')

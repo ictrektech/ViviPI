@@ -9,7 +9,7 @@ Pipe UTF-8 JSON on stdin to this command (use curl.exe on Windows). Do not read 
 
     VIVI_MAIL_COMMAND
 
-Send {"action":"help"} for supported operations. Use {"action":"accounts:list"} to choose the exact account.
+Send {"action":"help"} for supported operations. When asked to send or draft, first call {"action":"accounts:prepareSend"}. If any call returns configuration_required, tell the user to click Add account or Check account in Mail, complete address, username and app password there, then resume only after configuration. Do not ask for a secret in chat. Use accounts:list to identify an explicitly requested sender. With multiple accounts and no requested sender omit accountId. The user must select and approve the actual sender in Mail on every delivery.
 Read with {"action":"messages:list","args":[{"accountId":"ID","limit":20}]} or {"action":"messages:get","args":["ID",123,"inbox"]}.
 Use {"action":"mailboxes:list","args":[]} and {"action":"sync:trigger","args":["ID"]} as needed.
 Account test/add: {"action":"accounts:add","args":[{"email":"user@ictrek.com"}]} or accounts:test.
