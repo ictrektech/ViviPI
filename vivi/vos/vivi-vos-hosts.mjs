@@ -348,6 +348,14 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
       }
       if (!(await loadHosts()).some(same)) throw new Error('Host changed');
       ssh.connect(host.id, connection);
+      const result = await ssh.run(host, 'getent passwd ictrek vivibit | cut -d: -f1', approveSsh);
+      if (!result.error && ssh.has(host.id)) {
+        const found = result.output.split(/\r?\n/).filter(name => ['ictrek','vivibit'].includes(name));
+        if (found.length) await dialog.showMessageBox(manager, {
+          message: zh ? '检测到系统账号' : 'Detected system accounts',
+          detail: found.join(', '),
+        });
+      }
       return true;
     } catch (error) { connection.destroy(); throw error; }
   }
@@ -393,13 +401,16 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
   }
   if (command === 'app') {
     const id = vosAppId(data.appId);
+    if (id === 'com.ictrek.openchamber' || id === 'com.ictrek.zcode') {
+      return openRemote(host, '/#/app/app-drawer/' + id + '/' + id.split('.').pop());
+    }
     return openRemote(host, '/app/' + encodeURIComponent(id) + '/');
   }
   if (command === 'portal') return openRemote(host, '/');
   const call = async (route, options) => client(host, route, { ...options, token: await platformToken(host) });
   if (command === 'diagnostic-prompt') {
     const id = vosAppId(data.appId);
-    const skill = appSkillName(host, id);
+    const skill = 'vivipi-' + appSkillName(host, id);
     const prompt = app.getLocale().startsWith('zh')
       ? `请用技能 ${skill} 排查 ${host.origin} 的应用 ${id}。读取应用状态、工作流阶段和最近错误，列出依据和修复建议。不要直接执行变更。`
       : `Use skill ${skill} to diagnose ${id} on ${host.origin}. Inspect app state, workflow stage and last error. Report evidence and propose a repair without applying changes.`;

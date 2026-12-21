@@ -11,7 +11,7 @@ require VOS. The original project documentation follows the ViviPI notes.
   window to see available models. Use the exact host and model, including
   Auto when the scheduler advertises it. Removing a host disconnects its SSH
   session and removes its managed providers. It does not uninstall remote apps.
-- In a local agent chat type @ and search for the host or app. Select its
+- In a local agent chat type `/` and search for the host or app. Select its
   diagnostic skill before asking for a repair. Approve each operation only
   after checking its target and impact. For SSH choose ictrek, vivibit or
   another account and provide a password or private key. Credentials are

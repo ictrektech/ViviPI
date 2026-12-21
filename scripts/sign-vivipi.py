@@ -33,7 +33,7 @@ def release_inputs():
     version = json.loads(Path("apps/desktop/package.json").read_text())["version"]
     if (os.environ["GITHUB_REPOSITORY"] != "ictrektech/ViviPI"
             or os.environ["GITHUB_REF"] != "refs/tags/vivipi-v" + version
-            or os.environ["GITHUB_EVENT_NAME"] != "push"
+            or os.environ["GITHUB_EVENT_NAME"] not in ("push", "workflow_dispatch")
             or not re.fullmatch(r"\d+\.\d+\.\d+", version)):
         raise RuntimeError("Unexpected release source")
     cert = {"identity": "Developer ID Application: Vivibit Inc. (Z8MNM7RZ3U)",
@@ -78,7 +78,7 @@ def sign_bundle(app, identity, keychain):
             if "Mach-O" in read("file", "-b", item):
                 run(*command, item)
         if folder == app or folder.suffix in (".app", ".framework", ".xpc", ".appex"):
-            plist = "entitlements.mac.plist" if folder == app else "entitlements.mac.plist"
+            plist = "entitlements.mac.plist"
             run(*command, "--entitlements", entitlements / plist, folder)
     run("codesign", "--verify", "--deep", "--strict", app)
 

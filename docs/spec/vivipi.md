@@ -8,4 +8,4 @@ Only expose generated skills in local sessions. Require confirmation for
 repairs. MiniSkydive uses a pinned native worker per OS and receives selected
 credentials only for local execution. External services use their own models.
 Acceptance requires simultaneous hosts, offline startup, removal, model routing,
-app mentions and native permission/worker checks on both platforms.
+slash-menu app skills and native permission/worker checks on both platforms.

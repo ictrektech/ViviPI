@@ -216,7 +216,7 @@ function checks(host) {
     const ok = await request('check-ssh', { id: host.id, key, password, saved });
     hosts = await request('list');
     render();
-    byId('operation-status').textContent = ok ? t('Connected for 15 minutes. Type @SSH in chat.', '已连接 15 分钟，可在当前对话输入 @SSH。') : t('Cancelled', '已取消');
+    byId('operation-status').textContent = ok ? t('Connected for 15 minutes. Type /SSH in chat.', '已连接 15 分钟，可在当前对话输入 /SSH。') : t('Cancelled', '已取消');
   };
   const buttons = element('div', undefined, 'actions');
   if (host.sshUser) buttons.append(action(t('Connect with password','密码连接 SSH'), () => run(false)),
@@ -406,7 +406,7 @@ form.addEventListener('submit', async (event) => {
         const connected = await request('check-ssh', {
           id: saved.id, password: sshSecret, key: sshAuth === 'key', keyId, remember: remember === 'on',
         });
-        notice.textContent = connected ? t('Connected. Type @SSH in chat.', '已连接，在当前对话输入 @SSH。') : t('VOS saved. SSH cancelled.', 'VOS 已保存，SSH 已取消。');
+        notice.textContent = connected ? t('Connected. Type /SSH in chat.', '已连接，在当前对话输入 /SSH。') : t('VOS saved. SSH cancelled.', 'VOS 已保存，SSH 已取消。');
         hosts = await request('list');
       } catch (error) {
         notice.textContent = t('VOS saved. ', 'VOS 已保存。') + friendlyError(error);

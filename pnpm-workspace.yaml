@@ -3,6 +3,9 @@ packages:
   - packages/*
   - docs
 allowBuilds:
+  # Use ssh2’s portable JS implementation without the optional native accelerators.
+  cpu-features: false
+  ssh2: false
   '@google/genai': true
   electron: true
   electron-winstaller: true

@@ -2,7 +2,7 @@ export const PROTOCOL_VERSION = 11 as const;
 export const SCHEMA_VERSION = 41 as const;
 export const APP_ID = "com.ictrek.vivipi";
 export const APP_NAME = "ViviPI";
-export const APP_VERSION = "0.1.0";
+export const APP_VERSION = "0.1.2";
 
 export const APP_MENU_COMMANDS = [
   "newTask",
