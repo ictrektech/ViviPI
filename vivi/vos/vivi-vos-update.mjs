@@ -19,15 +19,28 @@ uYBQ1V5Qow7/tIGYbdC82hOOAQJJvr4s3SIdHkHck5ZDAgMBAAE=
 `.trim();
 
 function revision(version) {
-  const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
-  if (!match) throw new Error('Invalid ViviPI version');
-  return match.slice(1).map(Number);
+  const build = /-vos\.(0?[1-9]|[1-9]\d)$/.exec(version);
+  const base = build ? version.slice(0, build.index) : version;
+  const match = /^(\d+)\.(\d+)\.(\d+)(?:-([\w-]+(?:\.[\w-]+)*))?$/.exec(base);
+  if (!match || (!build && match[4]) || base.includes('-vos.')) throw new Error('Invalid ViviPI version');
+  return { core: match.slice(1,4).map(Number), pre: match[4]?.split('.'), build: Number(build?.[1] ?? 0) };
 }
 
 export function newer(version, current) {
-  const installed = revision(current);
-  const delta = revision(version).map((n, i) => n - installed[i]);
-  return (delta.find(Boolean) ?? 0) > 0;
+  const a = revision(version), b = revision(current);
+  for (let i = 0; i < 3; i++) if (a.core[i] !== b.core[i]) return a.core[i] > b.core[i];
+  if (!!a.pre !== !!b.pre) return !a.pre;
+  if (a.pre) {
+    for (let i = 0; i < Math.max(a.pre.length, b.pre.length); i++) {
+      const x = a.pre[i], y = b.pre[i];
+      if (x === y) continue;
+      if (x === undefined || y === undefined) return y === undefined;
+      const nx = /^\d+$/.test(x), ny = /^\d+$/.test(y);
+      if (nx !== ny) return ny;
+      return nx ? Number(x) > Number(y) : x > y;
+    }
+  }
+  return a.build > b.build;
 }
 
 export function installer({ payload, signature }, platform, arch, key = publicKey) {

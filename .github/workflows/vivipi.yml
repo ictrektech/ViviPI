@@ -55,6 +55,7 @@ jobs:
           pid=$!
           python vivi/miniskydive/build.py mini-source
           pnpm install --frozen-lockfile
+          node scripts/vivipi-version.mjs --stage
           pnpm --filter '@pi-desktop/desktop^...' build
           pnpm -C apps/desktop typecheck
           pnpm -C apps/desktop bundle:runtime

@@ -30,11 +30,12 @@ def read(*args):
 
 def release_inputs():
     os.umask(0o077)
-    version = json.loads(Path("apps/desktop/package.json").read_text())["version"]
+    version = Path("VERSION").read_text().strip()
+    upstream = json.loads(Path("package.json").read_text())["version"]
     if (os.environ["GITHUB_REPOSITORY"] != "ictrektech/ViviPI"
             or os.environ["GITHUB_REF"] != "refs/tags/vivipi-v" + version
             or os.environ["GITHUB_EVENT_NAME"] not in ("push", "workflow_dispatch")
-            or not re.fullmatch(r"\d+\.\d+\.\d+", version)):
+            or not re.fullmatch(re.escape(upstream) + r"-vos\.(0[1-9]|[1-9][0-9])", version)):
         raise RuntimeError("Unexpected release source")
     cert = {"identity": "Developer ID Application: Vivibit Inc. (Z8MNM7RZ3U)",
             "p12Base64": os.environ.pop("APPLE_P12_BASE64"),

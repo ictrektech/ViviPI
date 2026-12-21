@@ -42,8 +42,14 @@ require VOS. The original project documentation follows the ViviPI notes.
 - Use Settings → ViviPI → Check ViviPI updates to verify the release
   signature and installer hash. Windows installers are unsigned.
 
-Build from a clean main checkout after updating the workspace versions.
-Run scripts/update_version.sh to push only the vivipi-v trigger. The CI
+Keep the imported PI Desktop version in the workspace manifests. From clean
+main, preview with `bash scripts/update_version.sh --dry-run`. Run without
+the flag to commit VERSION and push the vivipi-v trigger. Public releases
+append -vos.01 through -vos.99 to the complete upstream version, including
+any beta suffix. The counter resets on each upstream version change.
+Users of earlier numeric-only updaters must install the first suffixed
+release manually from [GitHub Releases](https://github.com/ictrektech/ViviPI/releases/latest).
+The CI
 builds the pinned MiniSkydive source (matching VAI modules/MiniSkydive)
 on each target. An isolated macos-release job signs and notarizes both Mac
 architectures. No VOS image, VOS package or store publication is involved.
