@@ -12,3 +12,7 @@ git merge upstream/main
 Review changes to CI, app identity, update sources, VOS and MiniSkydive.
 Build and test both desktop targets before updating the VAI gitlink.
 Keep the origin independent. Never mirror upstream release tags.
+
+Keep only .github/workflows/vivipi.yml. Exclude upstream workflows and
+.github/dependabot.yml when resolving merges. Run platform checks in the
+ViviPI desktop workflow before signing.
