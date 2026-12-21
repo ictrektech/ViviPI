@@ -2,6 +2,7 @@
 import asyncio
 import json
 import secrets
+import os
 import subprocess
 import sys
 from urllib.error import HTTPError
@@ -38,7 +39,22 @@ async def smoke(command):
                 assert b'mode: "dry-run"' in res.read()
             async with websockets.connect("ws://" + host + "/v1/session", additional_headers=headers) as ws:
                 await ws.send(json.dumps({"type": "session.create", "data": {"mode": "dry-run"}}))
-                assert await asyncio.wait_for(ws.recv(), 10)
+                async with asyncio.timeout(15):
+                    while True:
+                        event = json.loads(await ws.recv())
+                        if event["type"] == "session.created":
+                            assert event["data"]["provider"].endswith(":test")
+                            assert event["session"]
+                            break
+                print("MiniSkydive session created:", sys.platform, flush=True)
+                if os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
+                    # Only capture an ephemeral hosted runner. Never persist or upload frames.
+                    req = Request("http://" + host + "/v1/device/screenshot.jpg", headers=headers)
+                    with urlopen(req, timeout=20) as res:
+                        assert res.headers.get_content_type() == "image/jpeg"
+                        frame = res.read()
+                        assert frame.startswith(b"\xff\xd8") and frame.endswith(b"\xff\xd9")
+                        print("Native capture verified:", sys.platform, len(frame), "bytes", flush=True)
             child.stdin.close()
             assert child.wait(timeout=10) == 0
         finally:
