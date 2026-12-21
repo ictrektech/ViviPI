@@ -36,7 +36,9 @@ async def smoke(command):
                 else:
                     raise AssertionError(route)
             with urlopen(Request("http://" + host + "/console", headers=headers), timeout=5) as res:
-                assert b'mode: "dry-run"' in res.read()
+                console = res.read()
+                assert b'mode: "dry-run"' in console
+                assert b'computer.command.results' in console and b'cmd.mode === "dry-run"' in console
             async with websockets.connect("ws://" + host + "/v1/session", additional_headers=headers) as ws:
                 await ws.send(json.dumps({"type": "session.create", "data": {"mode": "dry-run"}}))
                 async with asyncio.timeout(15):

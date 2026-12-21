@@ -61,6 +61,21 @@ async def run():
     micBtn""")
     if cfg.agent.dry_run:
         server.CONSOLE_HTML = server.CONSOLE_HTML.replace('mode: "drive"', 'mode: "dry-run"')
+        # WebConsole has no native command consumer. A dry run must resolve
+        # simulated commands without waiting for the native app's ACK timeout.
+        if not endpoint:
+            hook = 'if (t === "computer.label.updated") {'
+            if server.CONSOLE_HTML.count(hook) != 1:
+                raise RuntimeError("MiniSkydive console protocol changed")
+            server.CONSOLE_HTML = server.CONSOLE_HTML.replace(hook, """
+    if (t === "computer.commands") {
+      const results = (d.cmds || []).map(cmd => ({
+        cmd_id: cmd.cmd_id, ok: cmd.mode === "dry-run", simulated: true, exec_ms: 0
+      }));
+      ws.send(JSON.stringify({type:"computer.command.results", data:{results}}));
+      return;
+    }
+    """ + hook)
     routes = {"/console", "/v1/device", "/v1/device/screenshot.jpg", "/v1/session"}
 
     async def private(scope, receive, send):

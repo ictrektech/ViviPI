@@ -27,7 +27,8 @@ require VOS. The original project documentation follows the ViviPI notes.
 - Settings → ViviPI → MiniSkydive opens the embedded console settings.
   Select an OpenAI Chat Completions vision provider and optionally VOS
   transcription. Allow screen recording, accessibility and microphone when
-  needed. An external MiniSkydive service uses its own credentials.
+  needed. In dry run, the embedded console acknowledges simulated commands
+  without executing them. An external MiniSkydive service uses its own credentials.
 - Use Settings → ViviPI → Check ViviPI updates to verify the release
   signature and installer hash. Windows installers are unsigned.
 
