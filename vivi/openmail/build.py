@@ -19,17 +19,24 @@ def patch(file, old, new):
         raise RuntimeError(f'OpenMail contract changed: {file} {old}')
     p.write_text(s.replace(old,new),encoding='utf8')
 
-version = subprocess.check_output(['node','-p',"require('electron/package.json').version"],cwd=desktop,text=True).strip()
+vos = sys.argv[2] == 'vos'
 if not os.environ.get('VIVI_MAIL_DEV'):
-    # Upstream pins an ABI table older than all three host Electron majors.
+    # The original native driver targets obsolete V8 interfaces. Use the Node-API
+    # build shared by Electron and Node and retain only the selected architecture.
+    pkg_path = root/'package.json'
+    pkg = json.loads(pkg_path.read_text(encoding='utf8'))
     lock_path = root/'package-lock.json'
     lock = json.loads(lock_path.read_text(encoding='utf8'))
-    abi = lock['packages']['node_modules/node-abi']
-    if abi['version'] != '4.28.0':
-        raise RuntimeError('Review the OpenMail Electron ABI pin')
-    abi.update(version='4.45.0',
-               resolved='https://registry.npmjs.org/node-abi/-/node-abi-4.45.0.tgz',
-               integrity='sha512-kg6gYHoM3asqVgzjneZMQkNaTAfOqa6RY1GoRbyjRAa1isp7bonxDff3J7doGWy+zU48GqqvUT/h0YG+9QsKbw==')
+    driver = lock['packages']['node_modules/better-sqlite3']
+    if driver['version'] != '12.9.0':
+        raise RuntimeError('Review the upstream SQLite driver pin')
+    for manifest in (pkg,lock['packages']['']):
+        manifest['dependencies']['better-sqlite3'] = '13.2.0'
+    driver.clear()
+    driver.update(version='13.2.0',dependencies={'node-addon-api':'^8.0.0'},
+                  resolved='https://registry.npmjs.org/better-sqlite3/-/better-sqlite3-13.2.0.tgz',
+                  integrity='sha512-Z8Q/9x/uNyKxA1v4FNodyItRVRw1TeKBrmj32JhxhR0ceNcBY+wMobt/Bv7M7TzwPAXjnZRtNaEsATnUZSKWZQ==')
+    pkg_path.write_text(json.dumps(pkg),encoding='utf8')
     lock_path.write_text(json.dumps(lock),encoding='utf8')
     run(npm,'ci','--ignore-scripts','--no-audit','--no-fund')
 for p in (root/'src/main').rglob('*.ts'):
@@ -82,14 +89,23 @@ patch('src/renderer/src/pages/inbox.tsx','    window.api.accounts.list().then((l
     window.api.accounts.list().then((list) => {""")
 patch('src/renderer/src/pages/inbox.tsx','if (isMountedRef.current) setMailboxes(list)\n    })\n  }, [])',
       'if (isMountedRef.current) setMailboxes(list)\n    })\n    return off\n  }, [])')
+if vos:
+    from prepare import prepare
+    prepare(root,patch)
 run(npm,'exec','--offline','--','electron-vite','build')
 if not os.environ.get('VIVI_MAIL_DEV'):
-    run(npm,'exec','--offline','--','electron-rebuild','-v',version,'-a',sys.argv[3],'-f','-o',
-        'better-sqlite3,mac-contacts-native' if sys.platform=='darwin' else 'better-sqlite3')
+    if sys.platform=='darwin' and not vos:
+        run(npm, '--prefix', 'native/mac-contacts-native', 'run', 'install')
+        assert (root/'native/mac-contacts-native/build/Release/mac_contacts_native.node').exists()
     run(npm,'prune','--omit=dev','--ignore-scripts','--no-audit','--no-fund')
     if stage.exists(): shutil.rmtree(stage)
     shutil.copytree(root/'out',stage/'out')
     shutil.copytree(root/'node_modules',stage/'node_modules',ignore=shutil.ignore_patterns('.bin','.cache','obj.target','*.o','*.obj','*.pdb','*.lib','*.a'))
     shutil.copy(source/'LICENSE',stage/'LICENSE')
     (stage/'package.json').write_text(json.dumps({'type':'commonjs','private':True,'name':'openmail-runtime'}))
-    assert (stage/'node_modules/better-sqlite3/build/Release/better_sqlite3.node').exists()
+    prebuilds = stage/'node_modules/better-sqlite3/prebuilds'
+    target = sys.platform+'-'+sys.argv[3]+'.node'
+    assert (prebuilds/target).is_file()
+    for binary in prebuilds.glob('*.node'):
+        if binary.name != target: binary.unlink()
+    subprocess.run(['node','-e',"new (require('better-sqlite3'))(':memory:').prepare('SELECT 1').get()"],cwd=stage,check=True)
