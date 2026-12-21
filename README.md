@@ -21,10 +21,9 @@ require VOS. The original project documentation follows the ViviPI notes.
   Select a catalog model and its advertised endpoint. The skill uses a private
   loopback bridge with per-request approval. JSON and multipart POST bodies
   up to 64 MiB are supported. The model field carries the qualified ID.
+  Use GET audio/voices, audio/speakers or ml/video/structure/tasks/{task_id} with X-ViviPI-Model set to the percent-encoded qualified ID. Streaming audio transcriptions use the same header with POST. For Auto ml/predictions send X-VScheduler-Auto-Capability with image_embedding, face_recognition, person_reid or ocr. X-VScheduler-Auto-Local-Only: true restricts Auto to local models.
   Placement follows the scheduler catalog. Streaming WebSockets are excluded.
-- IM shortcuts open the selected VOS installation of OpenChamber or ZCode.
-  Sign in if prompted. Use Settings → OpenChamber → IM bot or Manage Bots
-  in ZCode. The bot continues to execute on its original host.
+- In ViviPI, open Settings → ViviPI → VOS hosts with the same VOS account. Choose IM bots · Local sessions, select an enabled channel and bind a local chat. From the authorized sender, send `/pi Summarize the current task`. Confirm the request on the computer and review the answer before sending it to the original chat. Everyone in a group sees the reply. Disconnect to switch chats. Bindings expire when the desktop exits. Other messages stay with the original bot. Only text is forwarded. Bot credentials stay on the host. If no channels appear, check that the bot is enabled, the host supports forwarding and both accounts match.
 - Settings → ViviPI → MiniSkydive opens the embedded console settings.
   Select an OpenAI Chat Completions vision provider and optionally VOS
   transcription. Allow screen recording, accessibility and microphone when

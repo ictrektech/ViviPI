@@ -1,3 +1,4 @@
+import { createIM } from './im.mjs';
 import { download, latest, newer } from './vivi-vos-update.mjs';
 import { createRequire } from 'node:module';
 import { checkHttp, checkSsh, connectionOptions, sshSessions } from './vivi-vos-ports.mjs';
@@ -227,6 +228,29 @@ function openRemote(host, route) {
     });
 }
 
+let im;
+export function attachIM(workspace, subscribe) {
+  im = createIM({
+    workspace, subscribe,
+    async call(host, json) {
+      const current = (await loadHosts()).find(row => row.id === host.id);
+      if (!current || current.pin !== host.pin || current.password !== host.password) throw Error('Host changed');
+      return client(host,'/app/com.ictrek.openchamber/_vos/vivipi',{ token: await platformToken(host),json });
+    },
+    async confirm({ host,channel,session }, text, outgoing) {
+      const zh = app.getLocale().startsWith('zh');
+      const result = await dialog.showMessageBox({
+        type: 'question', title: 'ViviPI · IM',
+        message: outgoing ? (zh ? '将此回复发送到原聊天？群聊中的所有人都将看到回复。' : 'Send this reply to the original chat? Everyone in a group can see it.')
+          : (zh ? '在本地会话执行这条机器人消息？' : 'Run this bot message in the local session?'),
+        detail: [host.name,host.origin,host.username,channel,session.title,session.id].join(' · ') + '\n\n' + text,
+        buttons: zh ? ['拒绝','允许一次'] : ['Decline','Allow once'], cancelId:0, defaultId:0,
+      });
+      return result.response === 1;
+    },
+  });
+}
+
 ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
   if (!manager || event.sender !== manager.webContents || !event.senderFrame ||
       event.senderFrame !== event.sender.mainFrame || event.senderFrame.url !== pathToFileURL(managerPath()).href) {
@@ -284,6 +308,7 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
       await old.closeAllConnections();
       await old.clearStorageData();
     }
+    im?.stop(updated);
     ssh.disconnect(updated.id);
     contexts.delete(updated.id);
     if (fresh) contexts.set(updated.id, fresh);
@@ -294,6 +319,7 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
   }
   const host = hosts.find((item) => item.id === data.id);
   if (!host) throw new Error('VOS host was removed.');
+  if (command === 'im' && im) return im.handle(host,data);
   if (command === 'debug-ping') return checkHttp(host);
   if (command === 'check-ssh') {
     const { sshUser, sshPort } = connectionOptions(host);
@@ -368,6 +394,7 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
     return publicHosts(hosts);
   }
   if (command === 'delete') {
+    im?.stop(host);
     ssh.disconnect(host.id);
     for (const [key, win] of instances) if (key.startsWith(host.id + ':')) win.close();
     contexts.delete(host.id);

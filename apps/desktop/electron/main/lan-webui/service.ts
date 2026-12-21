@@ -59,6 +59,8 @@ export function createLanWebUiService(deps: {
     notifyDesktop: (sessionId, reason = "lan.webui") =>
       deps.sendToRenderer(IPC.event.sessionsChanged, { reason, ...(sessionId ? { sessionId } : {}) }),
   });
+  void import("../vivipi").then(({ desktop }) => desktop()).then(v => v.attachIM(workspace, onLanAgentEvent))
+    .catch(() => deps.log("warn", "ViviPI IM unavailable"));
   const offAgent = onLanAgentEvent((event) => {
     if ("approvalResolved" in event) workspace.invalidateSession(event.sessionId);
     else workspace.ingest(event);

@@ -6,6 +6,8 @@ import type { UserSkillRecord } from "@pi-desktop/shared";
 import type { LoadedSkillDocument } from "./skill-document";
 
 interface Desktop {
+  attachIM(workspace: import("./lan-webui/workspace").LanWorkspace,
+    subscribe: typeof import("./lan-webui/agent-tap").onLanAgentEvent): void;
   start(host: HostProcess): Promise<void>;
   checkUpdates(locale: string): Promise<void>;
   showVosHosts(): void;
