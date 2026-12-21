@@ -88,6 +88,14 @@ export function registerAppIpc({
     };
   });
 
+  handle(IPC.invoke.viviSettings, async (page: unknown) => {
+    const { desktop } = await import("../vivipi");
+    const integration = await desktop();
+    if (page === "update") return integration.checkUpdates(app.getLocale());
+    if (page === "vos") return integration.showVosHosts();
+    if (page === "mini") return integration.showMiniSkydive();
+    throw new Error("Unknown ViviPI settings page");
+  });
   handle(IPC.invoke.appHealth, async () => {
     const host = getHost();
     if (!host) throw new Error("host unavailable");

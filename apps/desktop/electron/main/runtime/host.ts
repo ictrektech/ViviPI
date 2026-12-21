@@ -445,6 +445,8 @@ export function createHostRuntime({
     logger.app("runtime", "info", "host-core handshake ok", {
       data: { generation: h.generation },
     });
+    void import("../vivipi").then(({ desktop }) => desktop()).then(v => v.start(h))
+      .catch(() => logger.app("runtime", "warn", "ViviPI integration unavailable"));
     void importLegacyScheduled();
     // Drain before the renderer can session.get. Assistant/tool rows live in
     // this outbox until host-core appends them; a cold start that raced the

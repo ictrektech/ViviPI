@@ -5,7 +5,8 @@ import type {
   PluginScenicThemesDestinationMeta,
 } from "@pi-desktop/shared";
 import { useAppStore } from "../../stores/app-store";
-import { api } from "../../lib/api";
+import { IPC } from "@pi-desktop/shared";
+import { api, invoke } from "../../lib/api";
 import {
   DEFAULT_SETTINGS_TAB,
   isSettingsDestinationHidden,
@@ -56,7 +57,12 @@ type NavItem = {
  * can embed one destination without the rail.
  */
 export function SettingsPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  useEffect(() => {
+    const refresh = () => { void useAppStore.getState().refreshProviders().catch(() => {}); };
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, []);
   const tab = useAppStore((s) => s.settingsTab);
   const setSettingsTab = useAppStore((s) => s.setSettingsTab);
   const settingsAnchor = useAppStore((s) => s.settingsAnchor);
@@ -256,6 +262,16 @@ export function SettingsPage() {
         </div>
 
         <div className="settings-nav-scroll">
+          {window.piDesktop?.invoke && <div className="settings-nav-group">
+            <div className="settings-nav-group-label">ViviPI</div>
+            {(["vos", "mini", "update"] as const).map(page =>
+              <button type="button" key={page} className="settings-nav-item"
+                onClick={() => void invoke(IPC.invoke.viviSettings, page).catch(error => window.alert(error.message))}>
+                <span className="settings-nav-icon">{page === "vos" ? <IconServer /> : <IconMonitor />}</span>
+                <span className="settings-nav-label">{page === "update" ? (i18n.language.startsWith("zh") ? "检查 ViviPI 更新" : "Check ViviPI updates") : page === "mini" ? "MiniSkydive" :
+                  i18n.language.startsWith("zh") ? "VOS 主机" : "VOS hosts"}</span>
+              </button>)}
+          </div>}
           {filteredGroups.length === 0 ? (
             <div className="settings-nav-empty">{t("settings.noResults")}</div>
           ) : (

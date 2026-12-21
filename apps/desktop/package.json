@@ -1,12 +1,12 @@
 {
   "name": "@pi-desktop/desktop",
-  "version": "0.25.1-beta.1",
+  "version": "0.1.0",
   "desktopName": "pi-desktop.desktop",
   "private": true,
-  "description": "PI-Desktop Electron application",
-  "homepage": "https://github.com/vastsa/PI-Desktop",
+  "description": "ViviPI Electron application",
+  "homepage": "https://github.com/ictrektech/ViviPI",
   "author": {
-    "name": "vastsa",
+    "name": "ictrektech",
     "email": "hhxk666@gmail.com"
   },
   "main": "./out/main/index.js",
@@ -32,15 +32,16 @@
   },
   "dependencies": {
     "@picovoice/pvrecorder-node": "1.2.9",
-    "transcribe-cpp": "0.2.2",
-    "electron-updater": "^6.8.9"
+    "electron-updater": "^6.8.9",
+    "ssh2": "1.17.0",
+    "transcribe-cpp": "0.2.2"
   },
   "devDependencies": {
     "@earendil-works/pi-ai": "1.10.0",
     "@earendil-works/pi-mcp": "1.10.0",
     "@pi-desktop/agent-host": "workspace:*",
-    "@pi-desktop/computer-use": "workspace:*",
     "@pi-desktop/agent-runtime": "workspace:*",
+    "@pi-desktop/computer-use": "workspace:*",
     "@pi-desktop/host-runtime": "workspace:*",
     "@pi-desktop/i18n": "workspace:*",
     "@pi-desktop/plugin-devkit": "workspace:*",
@@ -70,8 +71,8 @@
     "rehype-katex": "^7.0.1",
     "rehype-raw": "^7.0.0",
     "rehype-sanitize": "^6.0.0",
-    "remark-gfm": "^4.0.1",
     "remark-cjk-friendly": "^2.3.4",
+    "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
     "remark-parse": "^11.0.0",
     "shiki": "^4.4.3",
@@ -83,16 +84,16 @@
     "zustand": "^5.0.15"
   },
   "build": {
-    "appId": "net.aiuo.pi-desktop",
-    "productName": "PI-Desktop",
+    "appId": "com.ictrek.vivipi",
+    "productName": "ViviPI",
     "directories": {
       "output": "release"
     },
     "publish": [
       {
         "provider": "github",
-        "owner": "vastsa",
-        "repo": "PI-Desktop"
+        "owner": "ictrektech",
+        "repo": "ViviPI"
       }
     ],
     "extraMetadata": {
@@ -150,10 +151,20 @@
       {
         "from": "resources/models.dev",
         "to": "models.dev"
+      },
+      {
+        "from": "../../vivi",
+        "to": "vivi",
+        "filter": [
+          "**/*",
+          "!**/*.test.mjs",
+          "!**/*.pyc",
+          "!**/__pycache__/**"
+        ]
       }
     ],
     "mac": {
-      "artifactName": "PI-Desktop-${version}-${arch}-mac.${ext}",
+      "artifactName": "ViviPI-${version}-mac-${arch}.${ext}",
       "target": [
         {
           "target": "dmg"
@@ -169,8 +180,8 @@
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
       "extendInfo": {
-        "NSLocalNetworkUsageDescription": "PI-Desktop needs local network access so agents can reach OpenAI-compatible providers, Ollama, and other AI endpoints running on your LAN. / PI-Desktop 需要本地网络访问权限，以便助手请求同一局域网中的 OpenAI 兼容服务、Ollama 等本地 AI 端点。",
-        "NSMicrophoneUsageDescription": "PI-Desktop uses the microphone for Live voice calls and authorized plugin audio access. / PI-Desktop 使用麦克风进行实时语音通话，以及你已授权的插件音频访问。",
+        "NSLocalNetworkUsageDescription": "ViviPI needs local network access so agents can reach OpenAI-compatible providers, Ollama, and other AI endpoints running on your LAN. / ViviPI 需要本地网络访问权限，以便助手请求同一局域网中的 OpenAI 兼容服务、Ollama 等本地 AI 端点。",
+        "NSMicrophoneUsageDescription": "ViviPI uses the microphone for Live voice calls and authorized plugin audio access. / ViviPI 使用麦克风进行实时语音通话，以及你已授权的插件音频访问。",
         "NSBonjourServices": [
           "_http._tcp",
           "_https._tcp"
@@ -188,7 +199,7 @@
       ]
     },
     "dmg": {
-      "artifactName": "PI-Desktop-${version}-${arch}.${ext}",
+      "artifactName": "ViviPI-${version}-${arch}.${ext}",
       "background": "build/dmg-background.png",
       "icon": "build/icon.icns",
       "window": {
@@ -211,8 +222,8 @@
       ]
     },
     "win": {
-      "executableName": "PI-Desktop",
-      "artifactName": "PI-Desktop-Portable-${version}.${ext}",
+      "executableName": "ViviPI",
+      "artifactName": "ViviPI-Portable-${version}.${ext}",
       "target": [
         {
           "target": "nsis",
@@ -252,11 +263,11 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "shortcutName": "PI-Desktop",
-      "artifactName": "PI-Desktop-Setup-${version}.${ext}"
+      "shortcutName": "ViviPI",
+      "artifactName": "ViviPI-${version}-win-x64.${ext}"
     },
     "portable": {
-      "artifactName": "PI-Desktop-Portable-${version}.${ext}"
+      "artifactName": "ViviPI-Portable-${version}.${ext}"
     },
     "deb": {
       "packageName": "pi-desktop",
@@ -273,7 +284,7 @@
     "linux": {
       "executableName": "pi-desktop",
       "syncDesktopName": true,
-      "artifactName": "PI-Desktop-${version}-linux-${arch}.${ext}",
+      "artifactName": "ViviPI-${version}-linux-${arch}.${ext}",
       "target": [
         {
           "target": "AppImage"

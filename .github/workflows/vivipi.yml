@@ -1,0 +1,122 @@
+name: ViviPI Desktop
+on:
+  workflow_dispatch:
+  push:
+    tags: ['vivipi-v*']
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: macos-15, platform: mac, arch: arm64, target: zip}
+          - {runner: macos-15-intel, platform: mac, arch: x64, target: zip}
+          - {runner: windows-2022, platform: win, arch: x64, target: nsis}
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: |
+          echo "MINI_REV=$(cat vivi/miniskydive/revision)" >> "$GITHUB_ENV"
+          for f in vivi/vos/*.mjs vivi/miniskydive/*.mjs; do node --check "$f"; done
+          node --test vivi/*.test.mjs vivi/miniskydive/*.test.mjs
+      - uses: actions/checkout@v6
+        with:
+          repository: MiG-NJU/MiniSkydive
+          ref: ${{ env.MINI_REV }}
+          path: mini-source
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          architecture: ${{ matrix.arch }}
+      - name: Build desktop and MiniSkydive
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          set -euo pipefail
+          cargo build --release --locked -p host-core &
+          pid=$!
+          python vivi/miniskydive/build.py mini-source
+          pnpm install --frozen-lockfile
+          pnpm --filter '@pi-desktop/desktop^...' build
+          pnpm -C apps/desktop typecheck
+          pnpm -C apps/desktop bundle:runtime
+          pnpm -C apps/desktop build
+          wait "$pid"
+          pnpm -C apps/desktop exec electron-builder --${{ matrix.platform }} ${{ matrix.target }} --${{ matrix.arch }} --publish never
+      - uses: actions/upload-artifact@v6
+        with:
+          name: desktop-${{ matrix.platform }}-${{ matrix.arch }}
+          if-no-files-found: error
+          path: |
+            apps/desktop/release/ViviPI-*.zip
+            apps/desktop/release/ViviPI-*.exe
+  sign:
+    if: github.event_name == 'push' && github.repository == 'ictrektech/ViviPI'
+    needs: desktop
+    runs-on: macos-15
+    environment: macos-release
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: git merge-base --is-ancestor HEAD origin/main
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v7
+        with:
+          path: unsigned
+      - run: python3 scripts/sign-vivipi.py
+        env:
+          APPLE_P12_BASE64: ${{ secrets.APPLE_P12_BASE64 }}
+          APPLE_P12_PASSWORD: ${{ secrets.APPLE_P12_PASSWORD }}
+          APPLE_P8_BASE64: ${{ secrets.APPLE_P8_BASE64 }}
+          APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          APPLE_ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
+          UPDATE_SIGNING_KEY_BASE64: ${{ secrets.UPDATE_SIGNING_KEY_BASE64 }}
+      - uses: actions/upload-artifact@v6
+        with:
+          name: signed-desktop
+          path: signed/
+          if-no-files-found: error
+  publish:
+    needs: sign
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: signed-desktop
+          path: dist
+      - uses: actions/download-artifact@v7
+        with:
+          name: desktop-win-x64
+          path: dist
+      - name: Verify signed assets and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#vivipi-v}"
+          node scripts/verify-vivipi.mjs "$version"
+          gh release create "v$version" --target "$GITHUB_SHA" --title "ViviPI v$version" --latest --notes 'ViviPI for macOS (signed and notarized) and Windows x64 (unsigned installer). See README for permissions and compatibility.' dist/ViviPI-*

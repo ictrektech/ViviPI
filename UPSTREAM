@@ -1,0 +1,14 @@
+Original repository: https://github.com/vastsa/PI-Desktop
+Branch: main
+Imported commit: 0a8cb0a5cd41f0d0d5ea7fdc9581324320f11303
+Maintained repository: https://github.com/ictrektech/ViviPI
+VAI path: apps/ViviPI
+
+Add the upstream remote once if needed:
+git remote add upstream https://github.com/vastsa/PI-Desktop.git
+git fetch upstream main --no-tags
+git merge upstream/main
+
+Review changes to CI, app identity, update sources, VOS and MiniSkydive.
+Build and test both desktop targets before updating the VAI gitlink.
+Keep the origin independent. Never mirror upstream release tags.

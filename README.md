@@ -1,3 +1,47 @@
+# ViviPI
+
+[Desktop releases](https://github.com/ictrektech/ViviPI/releases) · [Upstream sync](UPSTREAM)
+
+ViviPI is an independent desktop distribution of PI-Desktop. It does not
+require VOS. The original project documentation follows the ViviPI notes.
+
+- In Settings → ViviPI → VOS hosts, enter a LAN IP, HTTPS port (default 1180)
+  and VOS credentials. Verify the certificate fingerprint with the administrator.
+  Connect each account separately. Refresh the host and return to the main
+  window to see available models. Use the exact host and model, including
+  Auto when the scheduler advertises it. Removing a host disconnects its SSH
+  session and removes its managed providers. It does not uninstall remote apps.
+- In a local agent chat type @ and search for the host or app. Select its
+  diagnostic skill before asking for a repair. Approve each operation only
+  after checking its target and impact. For SSH choose ictrek, vivibit or
+  another account and provide a password or private key. Credentials are
+  never guessed. The SSH command set is limited to diagnostics, service and
+  container restarts and resource limits.
+- For OCR, embeddings, reranking and media use the V-Scheduler skill.
+  Select a catalog model and its advertised endpoint. The skill uses a private
+  loopback bridge with per-request approval. JSON and multipart POST bodies
+  up to 64 MiB are supported. The model field carries the qualified ID.
+  Placement follows the scheduler catalog. Streaming WebSockets are excluded.
+- IM shortcuts open the selected VOS installation of OpenChamber or ZCode.
+  Sign in if prompted. Use Settings → OpenChamber → IM bot or Manage Bots
+  in ZCode. The bot continues to execute on its original host.
+- Settings → ViviPI → MiniSkydive opens the embedded console settings.
+  Select an OpenAI Chat Completions vision provider and optionally VOS
+  transcription. Allow screen recording, accessibility and microphone when
+  needed. An external MiniSkydive service uses its own credentials.
+- Use Settings → ViviPI → Check ViviPI updates to verify the release
+  signature and installer hash. Windows installers are unsigned.
+
+Build from a clean main checkout after updating the workspace versions.
+Run scripts/update_version.sh to push only the vivipi-v trigger. The CI
+builds the pinned MiniSkydive source (matching VAI modules/MiniSkydive)
+on each target. An isolated macos-release job signs and notarizes both Mac
+architectures. No VOS image, VOS package or store publication is involved.
+The desktop integration under vivi/ adapts code from ictrektech/ViviCode
+under its included Apache license. Keep upstream copyrights intact.
+
+---
+
 <div align="center">
 
 <img src="docs/public/readme/logo.png" alt="PI-Desktop" width="108" />

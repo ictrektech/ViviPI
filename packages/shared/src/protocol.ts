@@ -1,8 +1,8 @@
 export const PROTOCOL_VERSION = 11 as const;
 export const SCHEMA_VERSION = 41 as const;
-export const APP_ID = "net.aiuo.pi-desktop";
-export const APP_NAME = "PI-Desktop";
-export const APP_VERSION = "0.25.1-beta.1";
+export const APP_ID = "com.ictrek.vivipi";
+export const APP_NAME = "ViviPI";
+export const APP_VERSION = "0.1.0";
 
 export const APP_MENU_COMMANDS = [
   "newTask",
@@ -208,6 +208,7 @@ export const IPC = {
     sessionGetScratchPath: "pi-desktop/session/getScratchPath",
     sessionOpenScratchPath: "pi-desktop/session/openScratchPath",
     projectOpenFolder: "pi-desktop/project/openFolder",
+    viviSettings: "vivipi/settings/open",
     settingsGet: "pi-desktop/settings/get",
     settingsSet: "pi-desktop/settings/set",
     sidebarPreferencesGet: "pi-desktop/sidebar/preferences/get",

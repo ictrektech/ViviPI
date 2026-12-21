@@ -36,7 +36,8 @@ export function createUserSkillResolver(
       const result = await host.call<{ skills: UserSkillRecord[] }>("skills.active", {
         projectPath: projectPath ?? null,
       });
-      return result.skills ?? [];
+      const extra = await import("../vivipi").then(v => v.desktop()).then(v => v.documents()).catch(() => []);
+      return [...(result.skills ?? []), ...extra.map(item => item.record)];
     } catch (error) {
       if (state.host === host && host.isAvailable() && (error as { errorCode?: string } | null)?.errorCode !== ErrorCodes.HOST_UNAVAILABLE) {
         logger.app("plugin", "warn", "skills list failed", { data: String(error) });
@@ -80,6 +81,12 @@ export function createUserSkillResolver(
     if (!host || !projects.has(sessionId)) throw new Error("Skill session unavailable");
     const scope = scopes.get(sessionId);
     const current = () => state.host === host && projects.get(sessionId) === projectPath && scopes.get(sessionId) === scope;
+    if (!scope && !projectPath?.startsWith("remote-project:") && id.startsWith("vivipi-")) {
+      const integration = await import("../vivipi").then(v => v.desktop());
+      const found = (await integration.documents()).find(item => item.record.id === id);
+      if (!current()) throw new Error("Skill source changed");
+      if (found) return found.document;
+    }
     const published = scope?.records.get(id);
     if (scope || projectPath?.startsWith("remote-project:")) {
       if (!scope || !projectPath || !published || !current()) throw new Error("REMOTE_SKILL_NO_LONGER_AVAILABLE");
