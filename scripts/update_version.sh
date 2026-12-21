@@ -14,3 +14,11 @@ for tag in "v$version" "vivipi-v$version"; do
 done
 git tag "vivipi-v$version"
 git push origin "refs/tags/vivipi-v$version"
+# A newly registered workflow may miss a tag push. Dispatch that same tag
+# only after checking GitHub for a matching run.
+for attempt in 1 2 3 4; do
+  sleep 5
+  run=$(gh run list -R ictrektech/ViviPI --workflow vivipi.yml --branch "vivipi-v$version" --json url --jq '.[0].url // empty')
+  if [[ -n "$run" ]]; then echo "$run"; exit 0; fi
+done
+gh workflow run vivipi.yml -R ictrektech/ViviPI --ref "vivipi-v$version"

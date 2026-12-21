@@ -3,6 +3,9 @@ on:
   workflow_dispatch:
   push:
     tags: ['vivipi-v*']
+concurrency:
+  group: vivipi-${{ github.ref }}
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:

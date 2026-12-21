@@ -4,7 +4,6 @@ packages:
   - docs
 allowBuilds:
   # Use ssh2’s portable JS implementation without the optional native accelerators.
-  cpu-features: false
   ssh2: false
   '@google/genai': true
   electron: true
@@ -31,6 +30,8 @@ minimumReleaseAgeExclude:
 # version. Drop each one once its parent ships a release that resolves the
 # patched version on its own.
 overrides:
+  # electron-builder rebuilds native optional modules even with allowBuilds=false.
+  'ssh2>cpu-features': '-'
   # Tailwind's CSS optimizer in 4.3.3 emits a false warning for the valid
   # Custom Highlight API selector `::highlight()`. The parser fix ships in
   # lightningcss 1.33.0.
