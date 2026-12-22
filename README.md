@@ -913,6 +913,11 @@ both Accessibility and Input Monitoring for live control with either engine. Ena
 voice and restart after changing permissions. On Windows allow desktop microphone access and
 keep target apps at the same privilege level. Use Stop or close the console to end control.
 
+In Permissions, select Microphone to request access on macOS before using voice.
+The floating toolbar keeps the main app in the Dock. Freefall pauses on pointer motion,
+rechecks the screen after 1.5 seconds of inactivity, and stops on clicks, dragging,
+scrolling or key presses. On macOS it can open installed apps by name, standard home
+folders and HTTPS links. These controls do not change the public API.
 Freefall uses its own planner, safety gate and OS input backend on the current desktop.
 It declines actions requiring additional confirmation. External WebSocket sessions, Android,
 fallback vision endpoints and persistent memory are MiniSkydive options. Main controls follow

@@ -8,11 +8,24 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from PIL import Image
 from freefall.types import Frame, DisplayGeometry
-from freefall_engine import plan
+from freefall_engine import plan, handle_input, launch_target
 from skydive_agent.config import AppConfig
 
 
 async def verify():
+    from unittest.mock import Mock
+    brain, loop, stop = Mock(), Mock(), Mock()
+    handle_input(brain, loop, stop, "mouse_move", None, 1)
+    loop.call_soon_threadsafe.assert_called_once_with(brain.interrupt, "user mouse_move", None, 1)
+    stop.assert_not_called()
+    for kind in ("key_down", "mouse_drag", "mouse_down", "scroll"):
+        handle_input(brain, loop, stop, kind, None, 2)
+    assert stop.call_count == 4
+    assert launch_target("TextEdit") == ("app", ["-a", "TextEdit"])
+    assert launch_target("Downloads")[0] == "folder"
+    assert launch_target("https://example.org")[0] == "url"
+    for invalid in ("-a", "/tmp/test", "file:///tmp/test", "x:run", "../test", "https://user@example.org"):
+        assert launch_target(invalid) is None
     calls = []
 
     class Stream(BaseHTTPRequestHandler):

@@ -40,6 +40,20 @@ if os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("RUNNER_ENVIRON
     from freefall.act.events import OSEvent
     from freefall.capture.displays import cursor_position
     backend = make_input_backend(True)
+    if sys.platform == "darwin":
+        from freefall_engine import DesktopExecutor
+        from freefall.commands import Command
+        from freefall.clock import SessionClock
+        executor = DesktopExecutor(backend, SessionClock(), live=True)
+        result = asyncio.run(executor.execute(Command("open", {"text": "Calculator"}, 'open "Calculator"'), None))
+        assert result.injected and not result.error, result.error
+        for _ in range(40):
+            if subprocess.run(["/usr/bin/pgrep", "-x", "Calculator"], stdout=subprocess.DEVNULL).returncode == 0:
+                break
+            time.sleep(.25)
+        else:
+            raise RuntimeError("Freefall did not launch Calculator")
+        print("Freefall native Calculator launch verified", flush=True)
     origin = cursor_position()
     try:
         for name, x in (("MiniSkydive", 141), ("Freefall", 231)):

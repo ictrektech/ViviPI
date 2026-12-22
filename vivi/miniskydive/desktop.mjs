@@ -26,7 +26,7 @@ export async function mountBar(win, config, register) {
   overlay.setAlwaysOnTop(true, 'floating');
   win.setAlwaysOnTop(true, 'screen-saver');
   for (const view of [overlay,win]) {
-    if (process.platform === 'darwin') view.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true});
+    if (process.platform === 'darwin') view.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:true, skipTransformProcessType:true});
   }
   let preview = false;
   let drawing = false;

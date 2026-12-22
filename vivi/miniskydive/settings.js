@@ -225,11 +225,21 @@ async function load(reuse = false) {
   for (const [action, label] of Object.entries(actions)) {
     const button = element(permissions, 'button', label);
     button.type = 'button';
-    button.onclick = () => action === 'refresh' ? refresh() : request('permissions', {kind:action,zh});
+    button.onclick = async () => {
+      button.disabled = true;
+      try {
+        const result = action === 'refresh' ? null : await request('permissions', {kind:action,zh});
+        if (result === 'granted') statusLine.textContent = t('已允许使用麦克风','Microphone access granted');
+        if (result === 'restricted') statusLine.textContent = t('麦克风受系统策略限制，请联系管理员','Microphone restricted by system policy. Contact your administrator.');
+        await refresh();
+      } catch { statusLine.textContent = message(); }
+      finally { button.disabled = false; }
+    };
   }
   const help = element(fields, 'details');
   element(help, 'summary', t('使用与 API','Usage and API'));
   element(help, 'p', t('选择视觉模型，点击启动，确认实控后输入任务。运行记录保存在 runs dir 指定的位置，可能包含屏幕和语音转录。', 'Choose a vision model, start and confirm live control. The runs dir can contain screen history and transcripts.'));
+  element(help,'p',t('macOS 首次使用语音时，在权限中点「麦克风」授权。Freefall 遇到鼠标移动时暂停，静止 1.5 秒后重新检查屏幕。点击、拖动、滚动或按键会停止任务。','On macOS, click Microphone under Permissions to allow voice. Freefall pauses during pointer movement and checks the screen after 1.5 seconds idle. Clicking, dragging, scrolling or pressing a key stops the task.'));
   element(help,'p',t('拖动引擎名称可移动悬浮条。单击麦克风切换语音。画笔、箭头和圆圈用于主屏标注，再点同一工具恢复桌面操作。方框切换预览。红色方块中断任务，× 结束会话。','Drag the engine name to move the bar. Toggle voice with the microphone. Click the active pen, arrow or circle again to return to desktop control. The square toggles preview. Red stops the task. × ends the session.'));
   element(help, 'p', t('桌面功能使用私有会话，不开放公共控制 API。视觉接口为 POST <base_url>/chat/completions，要求支持 image_url。HTTP 语音识别向 endpoint 发送含 file 和 model 的 multipart/form-data。手动填写时使用独立的 Bearer 密钥。', 'Desktop sessions are private. No public control API is exposed. POST <base_url>/chat/completions requires image_url. HTTP ASR posts multipart/form-data with file and model to endpoint. Use separate Bearer keys for manual configuration.'));
   element(help, 'p', t('切换引擎前先停止会话。Freefall 仅使用本机桌面，要求流式返回，拒绝需要额外确认的操作。外部连接、备用模型、手机和长期记忆仅用于 MiniSkydive。', 'Stop the session before switching. Freefall uses a local desktop and a streaming model. Actions needing further confirmation are denied. External sessions, fallback models, phones and long-term memory apply only to MiniSkydive.'));

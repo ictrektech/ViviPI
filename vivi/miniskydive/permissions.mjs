@@ -18,6 +18,12 @@ export async function workerAccess(executable) {
 }
 
 export async function explainPermission(kind, zh) {
+  if (kind === 'mic') {
+    const status = systemPreferences.getMediaAccessStatus('microphone');
+    if (status === 'granted') return 'granted';
+    if (status === 'restricted') return 'restricted';
+    if (status !== 'denied' && await systemPreferences.askForMediaAccess('microphone')) return 'granted';
+  }
   const [key,cn,en] = panes[kind];
   const bundle = basename(dirname(dirname(dirname(process.execPath))));
   const name = bundle.endsWith('.app') ? bundle : app.getName()+'.app';
