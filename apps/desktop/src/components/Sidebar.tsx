@@ -85,7 +85,7 @@ import {
   sidebarResetWidth,
 } from "../lib/sidebar-resize";
 import { BrandLogo } from "./BrandLogo";
-import { SidebarFooter, SidebarPrimaryNav } from "./SidebarNavigation";
+import { SidebarFooter, SidebarPrimaryNav, useMailOpen } from "./SidebarNavigation";
 import {
   WorktreeDialogs,
   useWorktreeDeleteLossText,
@@ -253,6 +253,7 @@ export function Sidebar({
   const pendingPermissions = useAppStore((s) => s.pendingPermissions);
   const setPage = useAppStore((s) => s.setPage);
   const page = useAppStore((s) => s.page);
+  const mailOpen = useMailOpen();
   const settings = useAppStore((s) => s.settings);
   // Project headers must answer "is anything running under here?" while the
   // group is collapsed, so both affordances are resolved once per render
@@ -2126,7 +2127,7 @@ export function Sidebar({
       ? projectEntriesByPath.get(normalizedProjectPath)?.name
         ?? projectName(normalizedProjectPath, projectMetaFor(normalizedProjectPath, projectMeta).name)
       : options.global ? t("nav.hoverCardTemporarySpace") : undefined;
-    const active = page === "chat" && selectedSessionId === id;
+    const active = !mailOpen && page === "chat" && selectedSessionId === id;
     const running = Boolean(runningSessions[id]);
     const remote = isRemoteSession(session);
     return (
@@ -2177,7 +2178,7 @@ export function Sidebar({
     const families = items as typeof visibleRecentSessions;
     return (
       <SidebarCollaborationList families={families} index={collaboration}
-        activeId={page === "chat" ? selectedSessionId ?? null : null} title={taskTitle}
+        activeId={!mailOpen && page === "chat" ? selectedSessionId ?? null : null} title={taskTitle}
         onOpen={openSessionFromHover} renderRow={(session, parts) => renderSessionRow(session, options, parts)} />
     );
   }

@@ -11,6 +11,10 @@ export function mountMail(locale, frame) {
   back.style.cssText = 'align-self:start;font:13px system-ui;cursor:pointer;padding:0 16px;height:44px;flex:none;app-region:no-drag'
   panel.append(back)
   document.body.append(panel)
+  function selection(open) {
+    document.documentElement.toggleAttribute('data-vivi-mail-open', open)
+    window.dispatchEvent(new Event('vivi-mail-change'))
+  }
   if (frame) frame.hidden = false
   let next, waiting, closed = false
   function measure() {
@@ -37,13 +41,16 @@ export function mountMail(locale, frame) {
   function close() {
     if (closed) return
     closed = true
+    window.removeEventListener('vivi-mail-dismiss', close)
     observer.disconnect()
     window.removeEventListener('resize', measure)
     document.removeEventListener('click', navigate, true)
     panel.remove()
     if (frame) frame.hidden = true
+    selection(false)
     send(null)
   }
+  window.addEventListener('vivi-mail-dismiss', close)
   back.onclick = close
   window.addEventListener('resize', measure)
   document.addEventListener('click', navigate, true)
@@ -53,4 +60,5 @@ export function mountMail(locale, frame) {
     return new Promise(resolve => { waiting = resolve })
   }}
   measure()
+  selection(true)
 }

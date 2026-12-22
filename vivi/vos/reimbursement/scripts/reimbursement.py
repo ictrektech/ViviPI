@@ -13,6 +13,7 @@ import argparse
 import base64
 import datetime as dt
 import hashlib
+import io
 import json
 import os
 import re
@@ -799,13 +800,65 @@ def _form_payload(app_dir: Path, manifest: dict) -> dict:
     }
 
 
+def _recipients(addresses=None, replace=False):
+    """Only explicit user input can establish or change this account's default."""
+    path = CONFIG_PATH.with_name("reimbursement-recipients.json")
+    def validate(values):
+        if not isinstance(values, list) or not values or not all(
+            isinstance(v, str) and re.fullmatch(r"[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+", v)
+            for v in values
+        ):
+            raise WorkflowError("invalid-recipient", "请提供有效的报销收件邮箱")
+        return list(dict.fromkeys(values))
+    if addresses or replace:
+        addresses = validate(addresses)
+    with _ledger_lock():
+        if addresses and (replace or not path.exists()):
+            _atomic(path, json.dumps(addresses, ensure_ascii=False))
+        if addresses:
+            return addresses
+        try:
+            return validate(json.loads(path.read_text(encoding="utf-8")))
+        except FileNotFoundError:
+            return []
+        except (ValueError, OSError) as exc:
+            raise WorkflowError("recipient-unavailable", "无法读取报销收件人，请确认后重新设置") from exc
+
+
+def _template(args):
+    path = Path(getattr(args, "template", None) or TEMPLATE).expanduser()
+    layout = getattr(args, "layout", None)
+    try:
+        if path.suffix.lower() != ".xlsx" or (layout and not args.template):
+            raise ValueError
+        with path.open("rb") as stream:
+            raw = stream.read(16 * 1024 * 1024 + 1)
+        with zipfile.ZipFile(io.BytesIO(raw)) as book:
+            if len(raw) > 16 * 1024 * 1024 or sum(e.file_size for e in book.infolist()) > 64 * 1024 * 1024:
+                raise ValueError
+            if any(n.lower().endswith("vbaproject.bin") or n.startswith("xl/externalLinks/") for n in book.namelist()):
+                raise ValueError
+        return path.name, raw, layout
+    except (ValueError, OSError, zipfile.BadZipFile) as exc:
+        raise WorkflowError("template-invalid", "请使用可读的 XLSX 表格（不含宏或外部链接，最大 16 MiB）") from exc
+
+
 def cmd_fill(args) -> dict:
     app_dir = _resolve_app(args.app)
     with _Lock(app_dir):
         manifest = _load(app_dir)
         payload = _form_payload(app_dir, manifest)
+        name, raw, layout = _template(args)
+        def render(source, target, check=False):
+            try:
+                result = fill_form.fill(source, target, io.BytesIO(raw), check_only=check, layout=layout)
+                return {**result, "template": name}
+            except fill_form.FormError:
+                raise
+            except Exception as exc:
+                raise WorkflowError("template-invalid", "请检查表格、工作表和字段位置后重新预览") from exc
         review = hashlib.sha256(json.dumps(
-            [manifest["id"], payload, manifest["materials"], POLICY_PATH.read_text(encoding="utf-8")],
+            [manifest["id"], payload, manifest["materials"], hashlib.sha256(raw).hexdigest(), layout, POLICY_PATH.read_text(encoding="utf-8")],
             ensure_ascii=False, sort_keys=True,
         ).encode()).hexdigest()
         warnings = _policy_warnings(payload)
@@ -814,13 +867,14 @@ def cmd_fill(args) -> dict:
                 input_file = Path(folder) / "input.json"
                 input_file.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
                 try:
-                    receipt = fill_form.fill(input_file, input_file, TEMPLATE, check_only=True)
+                    receipt = render(input_file, input_file, True)
                 except fill_form.FormError as error:
                     raise WorkflowError(error.code, error.message) from error
             receipt["warnings"].extend(warnings)
             return {"ok": True, "app": manifest["id"], "review": review, "receipt": receipt}
         if args.review != review:
             raise WorkflowError("review-required", "请用 preview 核对最新明细，用户确认后传入返回的 --review")
+        recipients = _recipients() if getattr(args, "package", False) else []
         input_path = app_dir / "input.json"
         _atomic(input_path, json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
         output = app_dir / "out" / f"{_sanitize(payload['applicant'])}_{_sanitize(payload['category'])}_{dt.date.today():%Y%m%d}_费用报销单.xlsx"
@@ -833,7 +887,7 @@ def cmd_fill(args) -> dict:
             archive = output.with_name(f"{output.stem}_含原件.zip")
             version += 1
         try:
-            receipt = fill_form.fill(input_path, output, TEMPLATE)
+            receipt = render(input_path, output)
         except fill_form.FormError as error:
             raise WorkflowError(error.code, error.message) from error
         receipt["warnings"].extend(warnings)
@@ -856,7 +910,7 @@ def cmd_fill(args) -> dict:
             if isinstance(error, WorkflowError):
                 raise
             raise WorkflowError("package-failed", "打包失败，请检查项目存储后重新出单") from error
-        return {**result, "zip_path": str(archive)}
+        return {**result, "zip_path": str(archive), "to": recipients, "recipient_required": not recipients}
 
 
 def cmd_mail(args) -> dict:
@@ -890,7 +944,10 @@ def cmd_mail(args) -> dict:
             subject = f"费用报销申请｜{dept} · {who}｜{total} 元"
             body = (f"您好，\n\n现提交{category}类费用报销申请，报销金额合计 {total} 元。"
                     f"附件压缩包内含费用报销单和 {count} 份原始材料，请查收并审核。\n\n谢谢！\n{who}\n{dept}")
-        draft = {"to": args.to or [], "subject": args.subject or subject, "bodyText": args.body or body}
+        recipients = _recipients(args.to, getattr(args, "replace_to", False))
+        if not recipients:
+            raise WorkflowError("recipient-required", "报销包已生成，请提供报销收件邮箱，以后将默认使用该地址")
+        draft = {"to": recipients, "subject": args.subject or subject, "bodyText": args.body or body}
         if not args.payload:
             return {"ok": True, "draft": draft, "archive": archive.name, "files": names, "bytes": len(raw)}
         if sys.stdout.isatty():
@@ -1085,9 +1142,14 @@ def main(argv: list[str] | None = None) -> int:
     preview.add_argument("--app")
     preview.set_defaults(handler=cmd_fill, preview=True, package=False)
 
+    for command in (preview, fill):
+        command.add_argument("--template", help="用户指定的 XLSX 报销表，默认使用 ictrek 模板")
+        command.add_argument("--layout", type=json.loads, help="自定义工作表、表头和首行明细单元格映射")
+
     mail = sub.add_parser("mail", help="预览邮件与附件清单，或通过管道交给 Vivi Mail 起草")
     mail.add_argument("--app", required=True)
     mail.add_argument("--to", action="append")
+    mail.add_argument("--replace-to", action="store_true", help="用户明确要求时，用 --to 更改默认报销收件人")
     mail.add_argument("--subject")
     mail.add_argument("--body")
     mail.add_argument("--lang", choices=["zh", "en"], default="zh")

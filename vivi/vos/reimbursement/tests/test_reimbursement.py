@@ -287,17 +287,55 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(reimbursement.main(["fill", "--app", app]), 2)
         self.assertEqual(reimbursement.main(["update", "--app", app, "--header", "loan=1"]), 0)
         self.assertEqual(reimbursement.main(["fill", "--app", app, "--review", reviewed]), 2)
+        custom = Path(self.folder) / "custom.xlsx"
+        book = openpyxl.Workbook()
+        book.active["D1"] = "=SUM(B3:B7)"
+        book.save(custom)
+        layout = {"sheet": "Sheet", "headers": {"applicant": "A1"}, "rows": {"summary": "A3", "amount": "B3"}}
+        custom_args = SimpleNamespace(app=app, template=str(custom), layout=layout, preview=True)
+        custom_args.review = reimbursement.cmd_fill(custom_args)["review"]
+        custom_args.preview = False
+        book.active["C1"] = "changed"
+        book.save(custom)
+        with self.assertRaisesRegex(reimbursement.WorkflowError, "preview"):
+            reimbursement.cmd_fill(custom_args)
+        custom_args.preview = True
+        custom_args.review = reimbursement.cmd_fill(custom_args)["review"]
+        custom_args.preview = False
+        result = reimbursement.cmd_fill(custom_args)
+        sheet = openpyxl.load_workbook(result["path"]).active
+        self.assertEqual(sheet["A3"].value, "宽带充值")
+        self.assertEqual(sheet["B3"].value, 108.93)
+        self.assertEqual(sheet["D1"].value, "=SUM(B3:B7)")
+        self.assertIsNone(openpyxl.load_workbook(custom).active["B3"].value)
+        custom_args.preview = True
+        layout["rows"]["amount"] = "D1"
+        with self.assertRaises(reimbursement.WorkflowError):
+            reimbursement.cmd_fill(custom_args)
         revised = reimbursement.cmd_fill(SimpleNamespace(app=app, preview=True))["review"]
         self.assertEqual(reimbursement.main(["fill", "--app", app, "--review", revised, "--package"]), 0)
         self.assertEqual(len(list((self.root / app / "out").glob("*.zip"))), 1)
         manifest = json.loads(next(self.root.glob("*/manifest.json")).read_text(encoding="utf-8"))
         self.assertEqual(manifest["status"], "filled")
-        exported = self.root / manifest["id"] / manifest["exports"][0]["path"]
+        exported = self.root / manifest["id"] / manifest["exports"][-1]["path"]
         self.assertTrue(exported.is_file())
         self.assertEqual(openpyxl.load_workbook(exported)["报销单模板一 (3)"]["K5"].value, "办公费")
 
         args = SimpleNamespace(app=app, lang="zh", to=["finance@example.com"], body=None, subject=None, payload=False)
+        self.assertEqual(reimbursement.main(["mail", "--app", app]), 2)
         info = reimbursement.cmd_mail(args)
+        args.to = ["once@example.org"]
+        self.assertEqual(reimbursement.cmd_mail(args)["draft"]["to"], args.to)
+        args.to = None
+        self.assertEqual(reimbursement.cmd_mail(args)["draft"]["to"], ["finance@example.com"])
+        self.assertEqual(reimbursement.main(["mail", "--app", app, "--to", "bad", "--replace-to"]), 2)
+        args.to = ["new@example.org"]
+        args.replace_to = True
+        reimbursement.cmd_mail(args)
+        args.to, args.replace_to = None, False
+        self.assertEqual(reimbursement.cmd_mail(args)["draft"]["to"], ["new@example.org"])
+        reimbursement.CONFIG_PATH = Path(self.folder) / "other-user" / "config.json"
+        self.assertEqual(reimbursement._recipients(), [])
         self.assertIn("108.93", info["draft"]["bodyText"])
         self.assertEqual(len(info["files"]), 2)
         self.assertNotIn("base64", str(info))
@@ -388,7 +426,7 @@ class WorkflowTests(unittest.TestCase):
         reviewed = reimbursement.cmd_fill(SimpleNamespace(app=app, preview=True))["review"]
         self.assertEqual(reimbursement.main(["fill", "--app", app, "--review", reviewed]), 0)
         manifest = json.loads(next(self.root.glob("*/manifest.json")).read_text(encoding="utf-8"))
-        exported = self.root / manifest["id"] / manifest["exports"][0]["path"]
+        exported = self.root / manifest["id"] / manifest["exports"][-1]["path"]
         sheet = openpyxl.load_workbook(exported)["报销单模板一 (3)"]
         self.assertEqual(sheet["K5"].value, "差旅费")
         self.assertEqual(sheet["K6"].value, "固定资产")

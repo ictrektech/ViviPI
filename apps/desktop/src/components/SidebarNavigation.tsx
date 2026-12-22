@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { Mail } from "lucide-react";
 import { IPC, sidebarModuleVisible } from "@pi-desktop/shared";
 import { useTranslation } from "react-i18next";
@@ -12,6 +12,17 @@ import {
 import { useAppStore } from "../stores/app-store";
 import { IconClock, IconNewSession, IconPlug, IconSettings } from "./icons";
 import { cx, TooltipButton } from "./ui";
+
+function subscribeMail(notify: () => void) {
+  window.addEventListener("vivi-mail-change", notify);
+  return () => window.removeEventListener("vivi-mail-change", notify);
+}
+
+const mailVisible = () => document.documentElement.hasAttribute("data-vivi-mail-open");
+
+export function useMailOpen() {
+  return useSyncExternalStore(subscribeMail, mailVisible, () => false);
+}
 
 /**
  * The sidebar's primary destinations, above the session lists: start a new
@@ -31,7 +42,16 @@ export function SidebarPrimaryNav({
   useEffect(() => {
     if (window.piDesktop?.invoke) void invoke(IPC.invoke.viviSettings, "locale", i18n.language).catch(() => {});
   }, [i18n.language]);
+  const mailOpen = useMailOpen();
   const page = useAppStore((s) => s.page);
+  const destination = page;
+  const previousDestination = useRef(destination);
+  useEffect(() => {
+    if (previousDestination.current !== destination) {
+      previousDestination.current = destination;
+      window.dispatchEvent(new Event("vivi-mail-dismiss"));
+    }
+  }, [destination]);
   const setPage = useAppStore((s) => s.setPage);
   const navBack = useAppStore((s) => s.navBack);
   const canNavBack = useAppStore((s) => s.canNavBack);
@@ -67,9 +87,9 @@ export function SidebarPrimaryNav({
       {showScheduled && (
         <button
           type="button"
-          className={cx("sidebar-primary-item", page === "scheduled" && "active")}
+          className={cx("sidebar-primary-item", !mailOpen && page === "scheduled" && "active")}
           data-nav="scheduled"
-          aria-current={page === "scheduled" ? "page" : undefined}
+          aria-current={!mailOpen && page === "scheduled" ? "page" : undefined}
           onClick={() => {
             onBeforeNavigate?.();
             setPage("scheduled");
@@ -82,13 +102,13 @@ export function SidebarPrimaryNav({
       {showPluginMarket && (
         <button
           type="button"
-          className={cx("sidebar-primary-item", page === "plugins" && "active")}
+          className={cx("sidebar-primary-item", !mailOpen && page === "plugins" && "active")}
           data-nav="plugins"
-          aria-current={page === "plugins" ? "page" : undefined}
+          aria-current={!mailOpen && page === "plugins" ? "page" : undefined}
           onClick={() => {
             onBeforeNavigate?.();
             // A second activation returns to where the user came from.
-            if (page === "plugins") {
+            if (!mailOpen && page === "plugins") {
               if (canNavBack()) navBack();
               else setPage("chat");
               return;
@@ -101,7 +121,7 @@ export function SidebarPrimaryNav({
         </button>
       )}
       {window.piDesktop?.invoke && (
-        <button type="button" className="sidebar-primary-item" data-nav="mail" onClick={() => {
+        <button type="button" className={cx("sidebar-primary-item", mailOpen && "active")} aria-current={mailOpen ? "page" : undefined} data-nav="mail" onClick={() => {
           onBeforeNavigate?.();
           void invoke(IPC.invoke.viviSettings, "mail", i18n.language).catch(error => window.alert(error.message));
         }}>
@@ -109,7 +129,7 @@ export function SidebarPrimaryNav({
           <span className="sidebar-primary-label">{i18n.language.startsWith("zh") ? "邮箱" : "Mail"}</span>
         </button>
       )}
-      {showPluginEntries && <SidebarPluginEntries onBeforeNavigate={onBeforeNavigate} />}
+      {showPluginEntries && <SidebarPluginEntries mailOpen={mailOpen} onBeforeNavigate={onBeforeNavigate} />}
     </nav>
   );
 }

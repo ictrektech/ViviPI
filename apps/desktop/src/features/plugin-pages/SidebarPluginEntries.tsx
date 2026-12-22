@@ -12,7 +12,7 @@ import { useAppStore } from "../../stores/app-store";
  * the user came from, like the marketplace row. A long list scrolls inside its
  * own group so it never pushes the session and project lists away.
  */
-export function SidebarPluginEntries({ onBeforeNavigate }: { onBeforeNavigate?: () => void }) {
+export function SidebarPluginEntries({ onBeforeNavigate, mailOpen }: { mailOpen?: boolean; onBeforeNavigate?: () => void }) {
   const { t } = useTranslation();
   const views = useAppStore((s) => s.pluginViews);
   const page = useAppStore((s) => s.page);
@@ -28,7 +28,7 @@ export function SidebarPluginEntries({ onBeforeNavigate }: { onBeforeNavigate?: 
     <div className="sidebar-plugin-entries" role="group" aria-label={t("nav.pluginEntries")}>
       {entries.map((view) => {
         const Icon = pluginViewIcon(view.icon);
-        const active = page === "pluginView" && pluginViewRef === view.ref;
+        const active = !mailOpen && page === "pluginView" && pluginViewRef === view.ref;
         return (
           <button
             key={view.ref}

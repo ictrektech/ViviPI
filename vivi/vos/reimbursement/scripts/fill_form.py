@@ -170,15 +170,17 @@ def _unknown(code: str, value: str, label: str, allowed: list[str] | None = None
     hint = f"可选：{'、'.join(allowed)}" if allowed else "用 subjects 查看可选值"
     return FormError(code, f"{label}不在模板里：{value!r}；{hint}")
 
-def _validate(payload: dict, ws) -> tuple[list[dict], dict, list[str]]:
-    categories_list = _list_validation(ws, "M2")
-    subjects_list = _list_validation(ws, "K5")
-    if not categories_list or not subjects_list:
+def _validate(payload: dict, ws, layout=None) -> tuple[list[dict], dict, list[str]]:
+    category_cell = layout.get("headers", {}).get("category") if layout is not None else "M2"
+    subject_cell = layout.get("rows", {}).get("subject") if layout is not None else "K5"
+    categories_list = _list_validation(ws, category_cell) if category_cell else []
+    subjects_list = _list_validation(ws, subject_cell) if subject_cell else []
+    if layout is None and (not categories_list or not subjects_list):
         raise FormError("template-invalid", "模板缺少类别或科目数据验证")
     category = str(payload.get("category") or "").strip()
     if not category:
         raise FormError("missing-category", "还没填类别")
-    if category not in categories_list:
+    if categories_list and category not in categories_list:
         raise _unknown("invalid-category", category, "类别", categories_list)
 
     raw_rows = payload.get("rows")
@@ -204,7 +206,7 @@ def _validate(payload: dict, ws) -> tuple[list[dict], dict, list[str]]:
         subject = str(raw.get("subject") or "").strip()
         if not subject:
             raise FormError("missing-subject", f"{label}还没填科目")
-        if subject not in subjects_list:
+        if subjects_list and subject not in subjects_list:
             raise _unknown("invalid-subject", subject, f"{label} 科目")
         amount = _decimal(raw.get("amount"), f"{label}金额")
         if amount < 0 and not raw.get("is_red"):
@@ -461,13 +463,18 @@ def _write_package(template_path: Path, out_path: Path, payload: dict, rows: lis
             target.writestr(name, data)
 
 
-def fill(input_path: Path, out_path: Path, template_path: Path = DEFAULT_TEMPLATE, check_only: bool = False) -> dict:
+def fill(input_path: Path, out_path: Path, template_path: Path = DEFAULT_TEMPLATE, check_only: bool = False, layout=None) -> dict:
     payload = json.loads(input_path.read_text(encoding="utf-8"))
     workbook = openpyxl.load_workbook(template_path)
-    if SHEET not in workbook.sheetnames:
+    if layout is not None:
+        if not isinstance(layout, dict) or not isinstance(layout.get("sheet"), str) or layout["sheet"] not in workbook.sheetnames:
+            raise FormError("layout-invalid", "请选择报销工作表")
+        ws = workbook[layout["sheet"]]
+    elif SHEET not in workbook.sheetnames:
         raise FormError("template-invalid", "模板缺少工作表 " + SHEET)
-    ws = workbook[SHEET]
-    rows, totals, warnings = _validate(payload, ws)
+    else:
+        ws = workbook[SHEET]
+    rows, totals, warnings = _validate(payload, ws, layout)
     receipt = {
         "ok": True,
         "rows": len(rows),
@@ -482,6 +489,36 @@ def fill(input_path: Path, out_path: Path, template_path: Path = DEFAULT_TEMPLAT
         },
         "warnings": warnings,
     }
+    if layout is not None:
+        sheet = workbook[layout["sheet"]]
+        headers, detail = layout.get("headers", {}), layout.get("rows")
+        if (not isinstance(headers, dict) or not isinstance(detail, dict)
+                or not {"summary", "amount"} <= detail.keys()
+                or set(layout) - {"sheet", "headers", "rows"}):
+            raise FormError("layout-invalid", "请指定摘要和金额等字段的首行单元格")
+        values = {k: v for k, v in payload.items() if k != "rows"}
+        values.update(totals)
+        targets = {}
+        def place(mapping, data, offset):
+            for key, address in mapping.items():
+                if key not in data or not isinstance(address, str) or not re.fullmatch(r"[A-Z]{1,3}[1-9][0-9]{0,6}", address):
+                    raise FormError("layout-invalid", "字段名或单元格地址无效")
+                cell = sheet[address].offset(row=offset)
+                if cell.column > 16384 or cell.coordinate in targets or cell.value is not None or isinstance(cell, openpyxl.cell.cell.MergedCell):
+                    raise FormError("layout-conflict", f"请检查 {cell.coordinate}，不能覆盖已有内容、合并区域或重复填入")
+                targets[cell.coordinate] = key
+                value = data[key]
+                cell.value = float(value) if isinstance(value, Decimal) else value
+                if isinstance(value, str):
+                    cell.data_type = "s"
+        place(headers, values, 0)
+        for index, row in enumerate(rows):
+            place(detail, row, index)
+        receipt.update(sheet=sheet.title, cells=targets)
+        if not check_only:
+            workbook.save(out_path)
+            receipt["path"] = str(out_path)
+        return receipt
     if check_only:
         return receipt
     _write_package(template_path, out_path, payload, rows, totals)
