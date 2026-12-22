@@ -90,6 +90,22 @@ function fallbackStderrLogger(text: string): void {
  * boot refusals the renderer phrases.
  */
 export class HostProcess extends RuntimeHostProcess {
+  // Startup, recovery and early renderer calls share one handshake per child.
+  private readyHandshake?: Promise<void>;
+
+  override handshake(): Promise<void> {
+    return (this.readyHandshake ??= super.handshake());
+  }
+
+  override async call<T = unknown>(
+    method: string,
+    params: unknown = {},
+    timeoutOverrideMs?: number,
+  ): Promise<T> {
+    if (method !== "app.handshake") await this.handshake();
+    return super.call<T>(method, params, timeoutOverrideMs);
+  }
+
   constructor(dataDir: string, onStderr?: StderrHandler) {
     const builtinPlugins = resolveBuiltinPluginsDir();
     super({

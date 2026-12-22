@@ -922,7 +922,7 @@ and Chat Completions support, refresh the provider connection and reload the lis
 
 ## 桌面邮箱
 
-从侧栏打开邮箱后，邮件显示在主窗口右侧。点击「返回聊天」或选择会话即可切回，未发送的内容会保留在当前邮箱页面。阿里企业邮按进入文件夹的顺序从新到旧分批加载，每批 16 封。桌面端在设置中打开 VOS 主机和 MiniSkydive / Freefall。以上调整不改变 API。
+从侧栏打开邮箱后，邮件显示在主窗口右侧。点击「返回聊天」或选择会话即可切回，未发送的内容会保留在当前邮箱页面。阿里企业邮按进入文件夹的顺序从新到旧分批加载，每批 16 封。打开 VOS 主机或 MiniSkydive / Freefall 时，左侧会高亮当前项。点击「返回」回到上一项，点击右上角 × 关闭设置。启动时本地请求会等待后台握手完成。以上调整不改变 API。
 
 邮箱使用 CitrusMail。首次使用请重新登录，旧客户端的本地账户和草稿不会自动迁移。在邮箱账户设置中填写服务商提供的 CalDAV 和 CardDAV 地址，即可在聊天中管理日程和联系人。没有对应服务时，不能同步服务商的日历或通讯录。
 
@@ -936,7 +936,7 @@ and Chat Completions support, refresh the provider connection and reload the lis
 
 ## Desktop mail
 
-Mail opens to the right of the sidebar. Select Back to chat or a conversation to return without unloading the mail page. Alibaba Mail loads 16 messages at a time in descending folder arrival order. On desktop, open VOS hosts and MiniSkydive / Freefall within Settings. The API is unchanged.
+Mail opens to the right of the sidebar. Select Back to chat or a conversation to return without unloading the mail page. Alibaba Mail loads 16 messages at a time in descending folder arrival order. Settings highlights VOS hosts or MiniSkydive / Freefall as you switch. Use Back for the previous section or × to close Settings. Local requests wait for the startup handshake. The API is unchanged.
 
 Mail uses CitrusMail. Custom folder names stay unchanged when you switch languages. Sign in again after switching clients. Local accounts and drafts from the old client are not migrated. Configure the provider’s CalDAV and CardDAV addresses in account settings to manage events and contacts from chat. These features require provider support.
 

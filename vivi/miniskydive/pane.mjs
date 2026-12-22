@@ -15,7 +15,13 @@ function watchSettings(title,back) {
   btn.textContent='‹ '+back
   btn.style.cssText='font:inherit;cursor:pointer;app-region:no-drag'
   header.append(btn,title)
-  document.body.append(header)
+  // Keep the original dialog close control above the header and in its focus trap.
+  const dialog=area.closest('.settings-dialog')
+  if(dialog){
+    Object.assign(header.style,{position:'absolute',zIndex:'1',background:'var(--ds-bg-primary)',color:'var(--ds-text-primary)'})
+    dialog.append(header)
+    window.dispatchEvent(new CustomEvent('vivi-settings-pane',{detail:title.startsWith('VOS')?'vos':'mini'}))
+  }else document.body.append(header)
   let closed=false, next, waiting
   function notify(value){
     next=value
@@ -27,7 +33,8 @@ function watchSettings(title,back) {
     const left=fallback ? Math.max(0,rect.right) : rect.left
     const top=fallback ? 0 : rect.top
     const width=(fallback ? innerWidth : rect.right)-left
-    Object.assign(header.style,{left:left+'px',top:top+'px',width:width+'px'})
+    const origin=dialog?.getBoundingClientRect()
+    Object.assign(header.style,{left:left-(origin?.left||0)+'px',top:top-(origin?.top||0)+'px',width:width+'px'})
     notify({x:left,y:top+44,width,height:Math.max(1,(fallback ? innerHeight : rect.bottom)-top-44)})
   }
   const observer=new ResizeObserver(layout)
@@ -41,6 +48,7 @@ function watchSettings(title,back) {
     document.removeEventListener('click',leave,true)
     document.removeEventListener('keydown',escape,true)
     header.remove()
+    if(dialog)window.dispatchEvent(new CustomEvent('vivi-settings-pane',{detail:null}))
     notify(null)
   }
   window.viviSettingsPane={close, read(){

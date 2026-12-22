@@ -65,6 +65,15 @@ export function SettingsPage() {
     return () => window.removeEventListener("focus", refresh);
   }, []);
   const [imOpen, setImOpen] = useState(false);
+  const [pane, setPane] = useState<"vos" | "mini" | null>(null);
+  useLayoutEffect(() => {
+    const update = (event: Event) => {
+      const value = (event as CustomEvent).detail;
+      setPane(value === "vos" || value === "mini" ? value : null);
+    };
+    window.addEventListener("vivi-settings-pane", update);
+    return () => window.removeEventListener("vivi-settings-pane", update);
+  }, []);
   const language = i18n.resolvedLanguage || i18n.language;
   useEffect(() => {
     if (window.piDesktop?.invoke) void invoke(IPC.invoke.viviSettings, "locale", language).catch(() => {});
@@ -272,7 +281,9 @@ export function SettingsPage() {
           {window.piDesktop?.invoke && <div className="settings-nav-group">
             <div className="settings-nav-group-label">ViviPI</div>
             {(["vos", "im", "mini", "update"] as const).map(page =>
-              <button type="button" key={page} className={cx("settings-nav-item", page === "im" && imOpen && "active")}
+              <button type="button" key={page}
+                aria-current={(pane ? page === pane : page === "im" && imOpen) ? "page" : undefined}
+                className={cx("settings-nav-item", (pane ? page === pane : page === "im" && imOpen) && "active")}
                 onClick={() => {
                   if (page === "im") { setActiveExtension(null); setImOpen(true); return; }
                   void invoke(IPC.invoke.viviSettings, page, language).catch(error => window.alert(error.message));
@@ -293,7 +304,7 @@ export function SettingsPage() {
                 {items.map((item) => (
                   <button
                     key={item.id}
-                    className={cx("settings-nav-item", !imOpen && tab === item.id && "active")}
+                    className={cx("settings-nav-item", !pane && !imOpen && tab === item.id && "active")}
                     onClick={() => {
                       setActiveExtension(null);
                       setImOpen(false);
@@ -323,7 +334,7 @@ export function SettingsPage() {
                 return (
                   <button
                     key={entry.ref}
-                    className={cx("settings-nav-item", activeExtension?.ref === entry.ref && "active")}
+                    className={cx("settings-nav-item", !pane && activeExtension?.ref === entry.ref && "active")}
                     onClick={() => { setImOpen(false); setActiveExtension(entry); }}
                   >
                     <span className="settings-nav-icon"><ExtensionIcon size={14} /></span>
