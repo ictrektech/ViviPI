@@ -52,6 +52,16 @@ patch('app/components/open-source-note/index.vue','  if (props.short)', '''  if 
   if (props.short)''')
 patch('app/components/open-source-note/index.vue',"{{ ' by ' }}",'''{{ viviLanguage === "zh-CN" ? " " : " by " }}''')
 from localize import install
+# Aliyun can take several seconds to fetch every Date header before first paint.
+# Page by immutable UID on these servers. Other providers keep date ordering.
+patch('server/utils/mail-imap.ts','  const times = await folderTimes(client, accountKey(account))', """  const byUid = /^(imap\\.qiye\\.aliyun\\.com|imap\\.mxhichina\\.com)$/i.test(account.incoming.host)
+  const times = byUid ? new Map<number, number>() : await folderTimes(client, accountKey(account))""")
+patch('server/utils/mail-imap.ts','  if (!filtered) return', """  if (byUid && !filtered) {
+    const ids = await client.search({ all: true }, { uid: true })
+    if (ids !== false) return { ...orderPage(ids, times, cursor, 16), total: ids.length }
+    return { ...orderPage([...(await folderTimes(client, accountKey(account))).keys()], times, cursor, 16), total: exists }
+  }
+  if (!filtered) return""")
 install(root)
 env = dict(os.environ,ELECTRON_SKIP_BINARY_DOWNLOAD='1',NUXT_TELEMETRY_DISABLED='1',NODE_OPTIONS='--max-old-space-size=8192')
 def run(*args):

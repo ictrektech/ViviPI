@@ -41,6 +41,11 @@ def install(root):
                 s=s.replace("`${folder.value?.name ?? 'This folder'} is empty`", "(viviLanguage.value === 'zh-CN' ? viviFolder(folder.value) + '暂无邮件' : `${folder.value?.name ?? 'This folder'} is empty`)")
                 s=s.replace("'New mail shows up here on its own.'", "viviLabel('New mail shows up here on its own.')")
                 s=s.replace("description: `Nothing in ", "description: viviLanguage.value === 'zh-CN' ? viviFolder(folder.value) + '中没有符合条件的邮件' : `Nothing in ")
+            elif section=='remote-images':
+                s=s.replace("`Always show from ${personName(message.from)}`", "viviLanguage === 'zh-CN' ? `始终显示来自 ${personName(message.from)} 的图片` : `Always show from ${personName(message.from)}`")
+        if file==app/'utils/mail.ts':
+            s=s.replace("if (isYesterday(date))", "if (viviLanguage.value === 'zh-CN') return isYesterday(date) ? '昨天' : format(date, isThisYear(date) ? 'M月d日' : 'yyyy年M月d日')\n  if (isYesterday(date))")
+            s=s.replace("'EEE d MMM yyyy, HH:mm'", "viviLanguage.value === 'zh-CN' ? 'yyyy年M月d日 HH:mm' : 'EEE d MMM yyyy, HH:mm'")
         if file.name=='useBrand.ts':
             s=s.replace('loginTitle: pick(\'loginTitle\') || (locked ?', "loginTitle: pick('loginTitle') || viviLabel(locked ?").replace("loginSubtitle: pick('loginSubtitle') || (locked","loginSubtitle: pick('loginSubtitle') || viviLabel(locked")
         if file.name=='app.vue':

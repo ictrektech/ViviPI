@@ -1,3 +1,4 @@
+import { settingsPane } from './pane.mjs';
 import { explainPermission, preflight, workerAccess } from './permissions.mjs';
 import { floatingOptions, isLayer, mountBar } from './desktop.mjs';
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, safeStorage, shell, systemPreferences } from 'electron';
@@ -16,8 +17,8 @@ const file = join(directory, 'settings.bin');
 const mac = process.platform === 'darwin';
 const exe = join(base, 'runtime', 'MiniSkydive', mac ? 'MiniSkydive' : 'MiniSkydive.exe');
 const panels = new Map();
-let settingsWindow, consoleWindow, worker, pending;
-export const ownsMini = win => Boolean(win && (isLayer(win) || win === settingsWindow || win === consoleWindow));
+let consoleWindow, worker, pending;
+export const ownsMini = win => Boolean(win && (isLayer(win) || win === consoleWindow));
 
 export function attachMini(wc, bridge, codeDir, blocked = () => false, providers) {
   panels.set(wc, { bridge, codeDir, blocked, providers });
@@ -43,12 +44,9 @@ export function updateLocale(locale) {
 
 export function showMini(bridge, codeDir, locale, providers) {
   updateLocale(locale);
-  if (settingsWindow) { settingsWindow.show(); return settingsWindow.focus(); }
-  settingsWindow = new BrowserWindow({ width: 760, height: 790, title: 'MiniSkydive / Freefall',
-    webPreferences: { sandbox: true, contextIsolation: true, preload: join(base, 'preload.cjs'),
-      additionalArguments: ['--vivi-language=' + locale] } });
-  settingsWindow.once('closed', () => { settingsWindow = undefined; });
-  return attachMini(settingsWindow.webContents, bridge, codeDir, undefined, providers);
+  return settingsPane('MiniSkydive / Freefall', locale, {
+    preload: join(base, 'preload.cjs'), additionalArguments: ['--vivi-language=' + locale],
+  }, wc => attachMini(wc, bridge, codeDir, undefined, providers));
 }
 
 function stop() {
@@ -122,7 +120,6 @@ async function launch(config) {
   if (!win.isDestroyed()) await wc.executeJavaScript('document.documentElement.lang = ' + JSON.stringify(consoleLanguage) + ';\n' + await readFile(join(base, 'locale.js'), 'utf8') + '\n' + await readFile(join(base, 'draw.js'), 'utf8'));
   if (local && !win.isDestroyed()) {
     await mountBar(win, config, register);
-    settingsWindow?.hide();
   }
   if (config.shortcuts && !win.isDestroyed()) {
     const previousCount = shortcuts.length;
@@ -242,7 +239,7 @@ ipcMain.handle('vivi:mini', async (event, action, input) => {
         new URL(input.llm.fallback_base_url).origin !== url.origin) throw new Error('Separate fallback key required');
     if (owner.blocked()) throw new Error('enterprise_mode');
     await launch(input);
-    if (input.floating && !settingsWindow && !event.sender.isDestroyed()) event.sender.getOwnerBrowserWindow()?.minimize();
+    if (input.floating && !event.sender.isDestroyed()) event.sender.getOwnerBrowserWindow()?.minimize();
     return true;
   } catch { stop(); throw new Error('MiniSkydive startup failed'); }
   finally { pending = false; }

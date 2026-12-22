@@ -1,4 +1,5 @@
-import {app,BrowserWindow,utilityProcess,shell,session} from 'electron'
+import {app,BrowserWindow,WebContentsView,utilityProcess,shell,session} from 'electron'
+import {mountMail} from './dock.mjs'
 import {mkdir} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 import {join} from 'node:path'
@@ -7,10 +8,25 @@ import {randomUUID} from 'node:crypto'
 let current, opening, service, worker, policy=()=>false, language='en'
 const pending=new Map()
 export const owns=win=>!!win && win===current
+let owner, generation=0
+function detach() {
+  generation++
+  if(owner && !owner.isDestroyed()){
+    owner.contentView.removeChildView(current)
+    owner.webContents.executeJavaScript('window.viviMailDock?.close()').catch(()=>{})
+  }
+  owner=null
+}
+function destroyView(){
+  if(!current)return
+  detach()
+  current.webContents.close()
+  current=null
+}
 function stop() {
   const child=worker
   worker=service=null
-  current?.destroy()
+  destroyView()
   child?.kill()
 }
 app.once('before-quit',stop)
@@ -21,7 +37,7 @@ export function applyPolicy(check) {
 export async function updateLocale(value) {
   if(!value)return
   language=value.startsWith('zh')?'zh-CN':'en'
-  if(current && !current.isDestroyed()) {
+  if(current && !current.webContents.isDestroyed()) {
     await current.webContents.executeJavaScript('window.postMessage('+JSON.stringify({type:'vivi-mail-locale',locale:language})+',location.origin)')
   }
 }
@@ -43,7 +59,7 @@ async function start() {
       clearTimeout(timer)
       if(worker===child){
         service=worker=null
-        current?.destroy()
+        destroyView()
       }
       for(const resolve of pending.values())resolve({error:'operation_failed'})
       reject(Error('Mail service stopped'))
@@ -54,10 +70,9 @@ async function open() {
   const {origin,token}=await (service??=start().catch(e=>{service=null;throw e}))
   if(policy())throw Error('denied')
   const ses=session.fromPartition('persist:vivi-mail')
-  const win=new BrowserWindow({title:'Vivi Mail',width:1180,height:810,minWidth:650,minHeight:460,
-    show:false,autoHideMenuBar:true,webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,sandbox:true}})
+  const win=new WebContentsView({webPreferences:{session:ses,contextIsolation:true,nodeIntegration:false,sandbox:true}})
   current=win
-  win.once('closed',()=>{if(current===win)current=null})
+  win.webContents.once('destroyed',()=>{if(current===win){detach();current=null}})
   ses.setPermissionRequestHandler((wc,p,done)=>done(false))
   ses.webRequest.onBeforeSendHeaders({urls:[origin+'/*']},(d,done)=>{
     if(policy()||d.webContentsId!==win.webContents.id || new URL(d.url).origin!==origin)return done({cancel:true})
@@ -71,21 +86,55 @@ async function open() {
     return {action:'deny'}
   })
   try {
-    await win.loadURL(origin+'/?lang='+language)
+    await wc.loadURL(origin+'/?lang='+language)
     await updateLocale(language)
     return win
-  } catch(e){win.destroy();throw e}
+  } catch(e){wc.close();throw e}
 }
 export async function show(locale) {
   if(policy())throw Error('denied')
   await updateLocale(locale)
   const win=await (opening??current??(opening=open().finally(()=>{opening=null})))
-  if(win.isMinimized())win.restore()
-  win.show()
-  win.focus()
+  const windows = BrowserWindow.getAllWindows().filter(w=>!w.isDestroyed())
+  const focused = BrowserWindow.getFocusedWindow()
+  for(const host of new Set([focused,...windows])){
+    if(!host || host.isDestroyed())continue
+    const page=host.webContents
+    const eligible=await page.executeJavaScript('!!document.querySelector("[data-vivi-sidebar]")').catch(()=>false)
+    if(!eligible)continue
+    if(owner===host)return
+    detach()
+    const id=generation
+    owner=host
+    await page.executeJavaScript('('+mountMail.toString()+')('+JSON.stringify(language)+')')
+    async function layout(){
+      const rect=await page.executeJavaScript('window.viviMailDock?.read()')
+      if(id!==generation)return false
+      if(!rect){detach();return false}
+      const z=page.getZoomFactor()
+      const bounds=Object.fromEntries(Object.entries(rect).map(([key,val])=>[key,Math.round(val*z)]))
+      win.setBounds(bounds)
+      return true
+    }
+    if(!await layout())return
+    host.contentView.addChildView(win)
+    const clear=()=>{if(id===generation)detach()}
+    host.once('closed',clear)
+    page.once('did-navigate',clear)
+    void (async()=>{
+      try{while(await layout()){}}
+      catch{clear()}
+      finally{host.off('closed',clear);page.off('did-navigate',clear)}
+    })()
+    return
+  }
+  throw Error(language==='zh-CN'?'请先打开主窗口':'Open the main workspace first')
 }
 export async function request(agent,locale) {
-  await show(locale)
+  if(policy())throw Error('denied')
+  await updateLocale(locale)
+  await (opening??current??(opening=open().finally(()=>{opening=null})))
+  if(!['help','accounts:discover','draft:discard'].includes(agent.action))await show(locale)
   if(policy()||!worker)throw Error('denied')
   const id=randomUUID()
   return new Promise((resolve,reject)=>{

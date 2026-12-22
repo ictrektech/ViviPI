@@ -2440,7 +2440,7 @@ export function Sidebar({
   };
 
   return (
-    <aside
+    <aside data-vivi-sidebar=""
       className={cx("sidebar", "sidebar-surface", className)}
       data-window-blur={windowFocused ? undefined : "true"}
       onAnimationEnd={onAnimationEnd}

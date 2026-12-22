@@ -14,7 +14,7 @@ interface Desktop {
   start(host: HostProcess): Promise<void>;
   checkUpdates(locale: string): Promise<void>;
   setLocale(locale: string): void;
-  showVosHosts(): void;
+  showVosHosts(): Promise<void>;
   showOpenMail(locale: string, task?: unknown): Promise<void>;
   showMiniSkydive(): Promise<void>;
   documents(): Promise<Array<{ record: UserSkillRecord; document: LoadedSkillDocument }>>;

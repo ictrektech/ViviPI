@@ -895,9 +895,9 @@ See [LICENSE](LICENSE) for details.
 
 ## MiniSkydive / Freefall
 
-Mac 版首次从仅支持 DMG 的旧版升级仍需手动安装。之后请从「应用程序」运行，选择「检查更新 → 更新并重启」。请先保存工作。签名清单和 ZIP 校验通过后应用会退出并重新打开。可选手动安装，Windows 继续使用安装程序。
+Mac 版首次从仅支持 DMG 的旧版升级仍需手动安装。之后请从「应用程序」运行，选择「检查更新 → 更新并重启」。请先保存工作。签名清单和 ZIP 校验通过后应用会退出并重新打开。更新失败时会提示重试。Windows 继续使用安装程序。
 
-Install once from the DMG if your old build only opens installers. On subsequent macOS updates, run from Applications, save your work, choose Check for updates and select Update and restart. After signature and ZIP verification the app quits and reopens. Manual installation remains available. Windows keeps the installer flow.
+Install once from the DMG if your old build only opens installers. On subsequent macOS updates, run from Applications, save your work, choose Check for updates and select Update and restart. After signature and ZIP verification the app quits and reopens. Retry if the update fails. Windows keeps the installer flow.
 
 本机模式启动后，拖动引擎名称可移动悬浮条。确认启动后，提交任务会直接操作电脑。点击麦克风或输入文字发送任务。画笔、箭头、圆圈在主屏上标注，再点一次工具即可恢复点击桌面。方框按钮切换调试预览，红色停止按钮中断任务，× 或 Ctrl+Shift+F12 结束会话。语音和显示快捷键在设置中选开。实控会移动真实指针，不支持后台向其他应用发键。外部服务和 Android 继续使用预览窗口。macOS 未授权时按提示添加当前应用，完全退出并重新打开。公共 API 不变。
 
@@ -922,6 +922,8 @@ and Chat Completions support, refresh the provider connection and reload the lis
 
 ## 桌面邮箱
 
+从侧栏打开邮箱后，邮件显示在主窗口右侧。点击「返回聊天」或选择会话即可切回，未发送的内容会保留在当前邮箱页面。阿里企业邮按进入文件夹的顺序从新到旧分批加载，每批 16 封。桌面端在设置中打开 VOS 主机和 MiniSkydive / Freefall。以上调整不改变 API。
+
 邮箱使用 CitrusMail。首次使用请重新登录，旧客户端的本地账户和草稿不会自动迁移。在邮箱账户设置中填写服务商提供的 CalDAV 和 CardDAV 地址，即可在聊天中管理日程和联系人。没有对应服务时，不能同步服务商的日历或通讯录。
 
 打开已启用的计划任务，选择「导入邮箱日历」，核对邮箱、日历和时间后确认。仅写入任务名称和下次执行时间，时长 30 分钟。同一任务再次导入同一日历会更新该日程。改动及停用任务后不会自动同步或删除日程。
@@ -933,6 +935,8 @@ and Chat Completions support, refresh the provider connection and reload the lis
 在聊天里说「找今天的报价邮件并起草回复，先别发送」。邮箱显示逐段更新的草稿，发送前请核对发件人、收件人、抄送和正文。桌面 openmail 技能使用本机带令牌的 POST /openmail 接口。提交 JSON，例如 `{"action":"help"}` 列出操作，`{"action":"accounts:list"}` 列出账户。args 是按顺序传递的参数数组。draft:update 返回临时 draftId，draft:send 和 draft:discard 需要最新编号。预览不会自动保存到服务器。发送结果不明时请先检查已发送邮件。
 
 ## Desktop mail
+
+Mail opens to the right of the sidebar. Select Back to chat or a conversation to return without unloading the mail page. Alibaba Mail loads 16 messages at a time in descending folder arrival order. On desktop, open VOS hosts and MiniSkydive / Freefall within Settings. The API is unchanged.
 
 Mail uses CitrusMail. Custom folder names stay unchanged when you switch languages. Sign in again after switching clients. Local accounts and drafts from the old client are not migrated. Configure the provider’s CalDAV and CardDAV addresses in account settings to manage events and contacts from chat. These features require provider support.
 

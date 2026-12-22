@@ -311,3 +311,5 @@ New mail shows up here on its own.|新邮件会自动显示在这里。
 Press S on a message to flag it for later.|选中邮件后按 S 键添加标记。
 Ask about any message, then press Enter|输入关于邮件的问题，按回车键提问
 This folder|此文件夹
+Images hidden|已隐藏外部图片
+Loading them tells the sender you opened this message.|加载图片可能会让发件人知道你已打开这封邮件。

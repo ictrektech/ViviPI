@@ -25,14 +25,14 @@ export function setLocale(locale) {
   mailModule?.updateLocale(locale);
   if (uiLocale === locale) return;
   uiLocale = locale;
-  if (manager && !manager.isDestroyed()) manager.webContents.send('vivi:locale', locale);
+  if (manager && !manager.webContents.isDestroyed()) manager.webContents.send('vivi:locale', locale);
   if (miniModule) miniModule.updateLocale(locale);
 }
 let miniModule;
 let manager;
 let selectedKey;
 async function pickKey() {
-  const { canceled, filePaths } = await dialog.showOpenDialog(manager, {
+  const { canceled, filePaths } = await dialog.showOpenDialog(manager.owner, {
     title: uiLocale.startsWith('zh') ? '选择 SSH 私钥' : 'Select SSH private key',
     properties: ['openFile', 'showHiddenFiles'],
   });
@@ -173,7 +173,7 @@ async function verifyHost(host) {
   }
   const zh = uiLocale.startsWith('zh');
   const fingerprint = observed.pin.toUpperCase().match(/../g).join(':');
-  const choice = await dialog.showMessageBox(manager, {
+  const choice = await dialog.showMessageBox(manager.owner, {
     type: 'warning', defaultId: 0, cancelId: 0, noLink: true,
     buttons: zh ? ['取消', '信任并连接'] : ['Cancel', 'Trust and connect'],
     message: zh ? '信任这台 VOS 主机的证书？' : 'Trust this VOS certificate?',
@@ -356,7 +356,7 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
     const { Client } = createRequire(app.isPackaged ? path.join(app.getAppPath(), 'package.json') : import.meta.url)('ssh2');
     let connection;
     await checkSsh(Client, host, credential, async fingerprint => {
-      const choice = await dialog.showMessageBox(manager, {
+      const choice = await dialog.showMessageBox(manager.owner, {
         type: 'warning', message: zh ? '请向管理员核对 SSH 主机指纹' : 'Verify the SSH host fingerprint with your administrator',
         detail: sshUser + '@' + new URL(host.origin).hostname + ':' + sshPort + '\n' + fingerprint,
         buttons: zh ? ['取消','核对无误并连接'] : ['Cancel','Verify and connect'], defaultId: 0, cancelId: 0,
@@ -375,7 +375,7 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
       const result = await ssh.run(host, 'getent passwd ictrek vivibit | cut -d: -f1', approveSsh);
       if (!result.error && ssh.has(host.id)) {
         const found = result.output.split(/\r?\n/).filter(name => ['ictrek','vivibit'].includes(name));
-        if (found.length) await dialog.showMessageBox(manager, {
+        if (found.length) await dialog.showMessageBox(manager.owner, {
           message: zh ? '检测到系统账号' : 'Detected system accounts',
           detail: found.join(', '),
         });
@@ -454,7 +454,7 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
     const localized = uiLocale.startsWith('zh');
     const actions = { restart: ['Restart', '重启'], install: ['Install', '安装'], upgrade: ['Upgrade', '升级'], uninstall: ['Uninstall', '卸载'] };
     const label = actions[data.action][localized ? 1 : 0];
-    const { response } = await dialog.showMessageBox(manager, {
+    const { response } = await dialog.showMessageBox(manager.owner, {
       type: 'warning', message: localized ? `在 ${host.name} 上${label} ${data.appId}？` : `${label} ${data.appId} on ${host.name}?`,
       detail: data.action === 'uninstall'
         ? (localized ? '卸载将保留应用的持久化数据。' : 'Uninstalling keeps the app’s persistent data.')
@@ -473,21 +473,21 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
   throw new Error('Unknown VOS hosts command.');
 });
 
-export function showVosHosts() {
-  if (manager && !manager.isDestroyed()) { manager.focus(); return; }
-  manager = new BrowserWindow({
-    title: 'ViviPI · VOS',
-    width: 930, height: 765, minWidth: 650, minHeight: 520, autoHideMenuBar: true,
-    webPreferences: {
-      additionalArguments: [uiLocale.startsWith('zh') ? '--vivi-language=zh' : '--vivi-language=en'],
-      preload: path.join(projectDir(), 'vivi-vos-hosts-preload.cjs'),
-      contextIsolation: true, sandbox: true, nodeIntegration: false,
-    },
+export async function showVosHosts() {
+  const { settingsPane } = await import('../miniskydive/pane.mjs');
+  const locale = uiLocale;
+  return settingsPane(locale.startsWith('zh') ? 'VOS 主机' : 'VOS hosts', locale, {
+    additionalArguments: [locale.startsWith('zh') ? '--vivi-language=zh' : '--vivi-language=en'],
+    preload: path.join(projectDir(), 'vivi-vos-hosts-preload.cjs'),
+  }, (wc, owner) => {
+    manager = { webContents: wc, owner };
+    selectedKey = undefined;
+    wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+    wc.on('will-navigate', event => event.preventDefault());
+    return wc.loadFile(managerPath());
+  }, wc => {
+    if (manager?.webContents === wc) { manager = undefined; selectedKey = undefined; }
   });
-  manager.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  manager.webContents.on('will-navigate', (event) => event.preventDefault());
-  manager.on('closed', () => { manager = undefined; selectedKey = undefined; });
-  void manager.loadFile(managerPath());
 }
 
 async function schedulerRequest(host, route, { method = 'GET', body, headers, signal } = {}) {
@@ -582,10 +582,17 @@ async function runUpdate(locale) {
       await dialog.showMessageBox({ title, message: zh ? '已是最新版本' : 'ViviPI is up to date', detail: current });
       return;
     }
-    const automatic = release.zip && app.isPackaged && !process.execPath.startsWith('/Volumes/') &&
-      !process.execPath.includes('/AppTranslocation/');
+    const automatic = process.platform === 'darwin';
+    if (automatic && (!app.isPackaged || process.execPath.startsWith('/Volumes/') || process.execPath.includes('/AppTranslocation/'))) {
+      await dialog.showMessageBox({title, message:zh ? '请从「应用程序」启动 ViviPI 后再更新。' : 'Start ViviPI from Applications before updating.'});
+      return;
+    }
+    if (automatic && !release.zip) {
+      await dialog.showMessageBox({title, message:zh ? '此版本缺少已签名的更新包，请稍后重试。' : 'The signed update archive is unavailable. Try again later.'});
+      return;
+    }
     const buttons = automatic
-      ? (zh ? ['更新并重启','手动安装','取消'] : ['Update and restart','Manual install','Cancel'])
+      ? (zh ? ['更新并重启','取消'] : ['Update and restart','Cancel'])
       : (zh ? ['下载','取消'] : ['Download','Cancel']);
     const { response } = await dialog.showMessageBox({
       title, message: 'ViviPI ' + current + ' → ' + release.version,
@@ -611,11 +618,11 @@ async function runUpdate(locale) {
           return;
         } catch {
           progress(-1);
-          const answer = await dialog.showMessageBox({
-            type:'warning',title,message:zh ? '无法自动更新，改为下载手动安装包？' : 'Automatic update failed. Download the manual installer?',
-            buttons:zh ? ['下载','取消'] : ['Download','Cancel'],cancelId:1,
+          await dialog.showMessageBox({
+            type:'warning',title,message:zh ? '更新未完成，请稍后重试。' : 'Update incomplete. Try again later.',
+            detail:zh ? '请检查网络和应用程序目录的写入权限。' : 'Check connectivity and write access to Applications.',
           });
-          if (answer.response !== 0) return;
+          return;
         } finally {
           if (folder) await fs.rm(folder,{recursive:true,force:true}).catch(()=>{});
           folder = undefined;
