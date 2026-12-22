@@ -66,8 +66,9 @@ async function loadMail() {
   mailModule.updateLocale(mailLocale);
   return mailModule;
 }
-export async function showOpenMail(locale) {
+export async function showOpenMail(locale, task) {
   if (typeof locale === 'string') mailLocale = locale;
+  if (task) return (await loadMail()).importCalendar(mailLocale, task);
   return (await loadMail()).show(mailLocale);
 }
 const ssh = sshSessions(refreshSkills);

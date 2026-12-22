@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Mail now uses CitrusMail with provider calendars and contacts. Import the next scheduled run, review reimbursement ZIP files and choose a sender before sending. Desktop control and VOS host settings have a more compact layout.
+
 - Windows can now use SSH password authentication with a compatible OpenSSH
   client. Remote project creation distinguishes denied or missing directories
   from connection failures, including paths entered by hand.

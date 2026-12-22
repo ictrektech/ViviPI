@@ -1,4 +1,4 @@
-import { createRequire } from 'node:module';
+import * as desktop from './desktop.mjs';
 import { randomBytes } from 'node:crypto';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -10,7 +10,7 @@ export function setNetworkPolicy(check) {
   runtime?.applyPolicy(check);
 }
 function load() {
-  runtime ??= createRequire(import.meta.url)('./runtime/out/main/index.js');
+  runtime ??= desktop;
   runtime.applyPolicy(policy);
   return runtime;
 }
@@ -18,7 +18,7 @@ export const owns = win => runtime?.owns(win) ?? false;
 export function updateLocale(value) {
   if (typeof value !== 'string') return;
   locale = value;
-  runtime?.updateLocale(value).catch(() => console.warn('OpenMail language update failed'));
+  runtime?.updateLocale(value).catch(() => console.warn('Vivi Mail language update failed'));
 }
 export function show(value) {
   locale = value || locale;
@@ -45,7 +45,7 @@ export function mailBridge(blocked = () => false) {
       let size=0;
       const chunks=[];
       for await (const chunk of req) {
-        if ((size+=chunk.length)>1048576) return send(413,{error:'too_large'});
+        if ((size+=chunk.length)>24117248) return send(413,{error:'too_large'});
         chunks.push(chunk);
       }
       let input;
@@ -55,9 +55,10 @@ export function mailBridge(blocked = () => false) {
       catch (err) {
         const message=err?.message;
         const known=['busy','unsupported','invalid_request','unknown_account','invalid_address',
-          'missing_recipient','invalid_draft','encrypted_servers_required','send_unconfirmed'];
+          'missing_recipient','invalid_draft','invalid_archive','encrypted_servers_required','send_unconfirmed'];
         return send(known.includes(message)?400:502,{error:known.includes(message)?message:'operation_failed'});
       }
     }
   };
 }
+export const importCalendar = (locale,task)=>load().importCalendar(locale,task);

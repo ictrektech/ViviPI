@@ -1,123 +1,66 @@
-"""Stage the pinned OpenMail client for the host Electron ABI."""
-import json, os, shutil, subprocess, sys
+"""Build the pinned CitrusMail source for the host. No upstream binaries."""
+import os, shutil, subprocess, sys
 from pathlib import Path
 
 here = Path(__file__).resolve().parent
-source = Path(sys.argv[1]).resolve()
-desktop = Path(sys.argv[2]).resolve()
-root = source / 'apps/desktop'
+root = Path(sys.argv[1]).resolve()
 stage = here / 'runtime'
-npm = 'npm.cmd' if os.name == 'nt' else 'npm'
-
-def run(*args):
-    subprocess.run(args, cwd=root, check=True)
 
 def patch(file, old, new):
     p = root / file
     s = p.read_text(encoding='utf8')
     if old not in s:
-        raise RuntimeError(f'OpenMail contract changed: {file} {old}')
-    p.write_text(s.replace(old,new),encoding='utf8')
+        raise RuntimeError(f'CitrusMail contract changed: {file}')
+    p.write_text(s.replace(old,new,1),encoding='utf8')
 
-vos = sys.argv[2] == 'vos'
-if not os.environ.get('VIVI_MAIL_DEV'):
-    # The original native driver targets obsolete V8 interfaces. Use the Node-API
-    # build shared by Electron and Node and retain only the selected architecture.
-    pkg_path = root/'package.json'
-    pkg = json.loads(pkg_path.read_text(encoding='utf8'))
-    lock_path = root/'package-lock.json'
-    lock = json.loads(lock_path.read_text(encoding='utf8'))
-    driver = lock['packages']['node_modules/better-sqlite3']
-    if driver['version'] != '12.9.0':
-        raise RuntimeError('Review the upstream SQLite driver pin')
-    for manifest in (pkg,lock['packages']['']):
-        manifest['dependencies']['better-sqlite3'] = '13.2.0'
-    driver.clear()
-    driver.update(version='13.2.0',dependencies={'node-addon-api':'^8.0.0'},
-                  resolved='https://registry.npmjs.org/better-sqlite3/-/better-sqlite3-13.2.0.tgz',
-                  integrity='sha512-Z8Q/9x/uNyKxA1v4FNodyItRVRw1TeKBrmj32JhxhR0ceNcBY+wMobt/Bv7M7TzwPAXjnZRtNaEsATnUZSKWZQ==')
-    pkg_path.write_text(json.dumps(pkg),encoding='utf8')
-    lock_path.write_text(json.dumps(lock),encoding='utf8')
-    run(npm,'ci','--ignore-scripts','--no-audit','--no-fund')
-for p in (root/'src/main').rglob('*.ts'):
-    s = p.read_text(encoding='utf8')
-    if "from 'electron'" in s:
-        prefix = './' if p.parent.name == 'main' else '../'
-        patch(p, "from 'electron'",f"from '{prefix}vivi-shell'")
-for name in ['index.ts','vivi-shell.ts','agent.ts']:
-    shutil.copy(here/name, root/'src/main'/name)
-patch('src/main/permission-gate.ts', "  if (!supports('localNetwork')) return task()", '''  checkNetwork()
-  const original = task
-  task = () => { checkNetwork(); return original() }
-  if (!supports('localNetwork')) return task()''')
-with (root/'src/main/permission-gate.ts').open('a',encoding='utf8') as f:
-    f.write("\nimport { checkNetwork } from './vivi-shell'\n")
-patch('src/main/accounts-store.ts', 'export async function list(): Promise<Account[]> {', """export async function hasLogin(id: string): Promise<boolean> {
-  const account = (await read()).accounts.find(row=>row.id===id)
-  const present = (value?: string) => Boolean(value?.trim() && !['null','undefined'].includes(value.trim()))
-  return present(account?.email) && present(account?.username || account?.email) && present(account?.encryptedPassword)
-}
-
-export async function list(): Promise<Account[]> {""")
-patch('src/renderer/src/components/accounts-section.tsx','  const inspect = search.get(\'inspect\')', """  useEffect(() => {
-    if (search.has('add')) document.getElementById('vivi-add-account')?.click()
-  }, [search])
-  const inspect = search.get('inspect')""")
-patch('src/renderer/src/components/accounts-section.tsx','<Button size="sm">\n              <PlusIcon />','<Button id="vivi-add-account" size="sm">\n              <PlusIcon />')
-patch('src/shared/providers.generated.ts', "labelKey: 'accounts.providerAliyunEnt',\n    group: 'china',\n    domains: []",
-      "labelKey: 'accounts.providerAliyunEnt',\n    group: 'china',\n    domains: ['ictrek.com']")
-patch('src/preload/index.ts',"import { electronAPI } from '@electron-toolkit/preload'",'')
-patch('src/preload/index.ts',"contextBridge.exposeInMainWorld('electron', electronAPI)",(here/'preview.js').read_text(encoding='utf8'))
-patch('src/main/ipc.ts','applyThemeSource(next.theme)','/* The host owns nativeTheme. */')
-patch('src/main/ipc.ts','applyAppIcon(next.iconStyle)','/* The host owns the app icon. */')
-patch('src/main/ipc.ts','await applyMenuBarSettings(next.menuBar)','/* No second tray. */')
-patch('src/preload/index.ts','const api = {',"""const api = {
-  hostLanguage: process.argv.find(arg => arg.startsWith('--mail-lang='))?.split('=')[1],""")
-patch('src/renderer/src/lib/i18n.tsx','function initialPreference(): UiLanguage {',
-      'function initialPreference(): UiLanguage {\n  if (window.api?.hostLanguage) return window.api.hostLanguage')
-appearance='src/renderer/src/pages/settings/appearance.tsx'
-ui=(root/appearance).read_text(encoding='utf8')
-start=ui.index("""<p className="text-sm text-muted-foreground">{t('appearance.languageDescription')}</p>""")
-end=ui.index('</fieldset>',start)+len('</fieldset>')
-patch(appearance,ui[start:end],"""<p>{language === 'zh-CN' ? '跟随主应用语言' : 'Follows the host application'}</p>
-<details className="mt-3 text-sm"><summary>{language === 'zh-CN' ? '在聊天中使用邮箱与本机 API' : 'Mail in chat and local API'}</summary>
-<p>{language === 'zh-CN' ? '在聊天中说「查找今天的邮件，起草回复，先不要发送」。在邮箱中查看逐段更新的草稿。发送需核对收件人并确认。添加账户时只在邮箱窗口输入授权码。' : 'In chat, ask “Find today’s mail and draft a reply without sending.” Watch the draft update here. Review recipients and approve before sending. Enter app passwords only in Mail.'}</p>
-<p>{language === 'zh-CN' ? '本机 openmail 技能通过带令牌的 POST /openmail 提交 JSON。action 为操作名，args 为按顺序排列的参数数组。用 help 列出操作，accounts:list 获取账户，draft:update 更新预览，draft:send 使用最新草稿编号。取消后不会发信，发送结果不明时先检查已发送。' : 'The local openmail skill posts JSON to POST /openmail with a bearer token. Supply action and an ordered args array. Use help to list actions, accounts:list for accounts, draft:update to preview and draft:send with the latest draft ID. Cancellation prevents sending. Check Sent before retrying an uncertain delivery.'}</p></details></div>""")
-patch('src/preload/index.ts','const api = {',"""const api = {
-  onAccountsChanged: (fn) => {
-    const notify = () => fn()
-    ipcRenderer.on('mail:accounts',notify)
-    return () => ipcRenderer.removeListener('mail:accounts',notify)
-  },""")
-patch('src/renderer/src/components/accounts-section.tsx','  const [loadAttempt, setLoadAttempt] = useState(0)',"""  const [loadAttempt, setLoadAttempt] = useState(0)
-  useEffect(() => window.api.onAccountsChanged(() => setLoadAttempt(n => n + 1)), [])""")
-patch('src/renderer/src/components/app-sidebar.tsx','    window.api.accounts.list().then(setAccounts)',"""    const refresh = () => void window.api.accounts.list().then(setAccounts)
-    refresh()
-    return window.api.onAccountsChanged(refresh)""")
-patch('src/renderer/src/pages/inbox.tsx','    window.api.accounts.list().then((list) => {',"""    const off = window.api.onAccountsChanged(() => {
-      void window.api.accounts.list().then(setAccounts)
-      void window.api.mailboxes.list().then(setMailboxes)
-    })
-    window.api.accounts.list().then((list) => {""")
-patch('src/renderer/src/pages/inbox.tsx','if (isMountedRef.current) setMailboxes(list)\n    })\n  }, [])',
-      'if (isMountedRef.current) setMailboxes(list)\n    })\n    return off\n  }, [])')
-if vos:
-    from prepare import prepare
-    prepare(root,patch)
-run(npm,'exec','--offline','--','electron-vite','build')
-if not os.environ.get('VIVI_MAIL_DEV'):
-    if sys.platform=='darwin' and not vos:
-        run(npm, '--prefix', 'native/mac-contacts-native', 'run', 'install')
-        assert (root/'native/mac-contacts-native/build/Release/mac_contacts_native.node').exists()
-    run(npm,'prune','--omit=dev','--ignore-scripts','--no-audit','--no-fund')
-    if stage.exists(): shutil.rmtree(stage)
-    shutil.copytree(root/'out',stage/'out')
-    shutil.copytree(root/'node_modules',stage/'node_modules',ignore=shutil.ignore_patterns('.bin','.cache','obj.target','*.o','*.obj','*.pdb','*.lib','*.a'))
-    shutil.copy(source/'LICENSE',stage/'LICENSE')
-    (stage/'package.json').write_text(json.dumps({'type':'commonjs','private':True,'name':'openmail-runtime'}))
-    prebuilds = stage/'node_modules/better-sqlite3/prebuilds'
-    target = sys.platform+'-'+sys.argv[3]+'.node'
-    assert (prebuilds/target).is_file()
-    for binary in prebuilds.glob('*.node'):
-        if binary.name != target: binary.unlink()
-    subprocess.run(['node','-e',"new (require('better-sqlite3'))(':memory:').prepare('SELECT 1').get()"],cwd=stage,check=True)
+patch('nuxt.config.ts','    enabled: true','    enabled: false')
+patch('nuxt.config.ts','  nitro: {',"""  nitro: {
+    preset: 'node-listener',
+    serveStatic: true,""")
+patch('nuxt.config.ts','  ui: {','  ui: {\n    fonts: false,')
+patch('server/utils/account.ts','async function discoverAccount(email: string): Promise<DiscoveryResult> {', """async function discoverAccount(email: string): Promise<DiscoveryResult> {
+  if (email.toLowerCase().endsWith('@ictrek.com')) return {
+    source: 'preset', provider: 'Alibaba Mail',
+    incoming: { protocol: 'imap', host: 'imap.qiye.aliyun.com', port: 993, security: 'tls' },
+    outgoing: { host: 'smtp.qiye.aliyun.com', port: 465, security: 'tls' },
+    caldav: 'https://caldav.mxhichina.com/principals/users/', username: email
+  }""")
+patch('server/middleware/01.request-guard.ts',r"frame-ancestors \'none\'",r"frame-ancestors \'self\'")
+patch('server/middleware/01.request-guard.ts',r"frame-src \'self\'",r"frame-src \'self\' blob:")
+patch('server/middleware/01.request-guard.ts',"'DENY'","'SAMEORIGIN'")
+patch('app/pages/login.vue','Your password goes only to your mail server. {{ brand.name }} keeps it in an encrypted cookie in this browser and stores nothing else.','Use your email password or app password. Your session is encrypted.')
+patch('app/app.config.ts',"name: 'CitrusMail',","name: 'Vivi Mail',")
+patch('app/app.config.ts',"byline: 'by Faivelo',","byline: '',")
+patch('app/app.config.ts',"credit: 'Faivelo',","credit: 'CitrusMail · MIT',")
+patch('app/app.config.ts',"creditUrl: 'https://faivelo.com',","creditUrl: 'https://github.com/citrusmail/citrusmail',")
+patch('app/app.config.ts',"loginImage: '',","loginImage: 'none',")
+patch('app/pages/login.vue','class="flex flex-col px-6 sm:px-12 py-8 in-[.desktop]:pt-14"','class="flex flex-col px-6 sm:px-12 py-8 max-w-lg mx-auto w-full"')
+patch('app/app.config.ts',"logo: '',","logo: '/vivi-mail.svg',")
+patch('app/app.config.ts',"favicon: '',","favicon: '/vivi-mail.svg',")
+(root/'public/vivi-mail.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#7762d9"/><path d="M5 9h22v15H5zM5 9l11 9L27 9" fill="none" stroke="white" stroke-width="2" stroke-linejoin="round"/></svg>')
+patch('server/utils/account.ts','import { createError, isNuxtError','import { getRequestHeader, createError, isNuxtError')
+patch('server/utils/account.ts','  const account = session.secure?.account', '''  const selected = getRequestHeader(event,'x-vivi-sender')
+  const account = selected
+    ? [session.secure?.account, ...(session.secure?.others ?? [])].find(a => a?.email === decodeURIComponent(selected))
+    : session.secure?.account''')
+patch('server/middleware/01.request-guard.ts','  const url = getRequestURL(event)', '''  const url = new URL(getRequestURL(event))
+  const prefix = process.env.NUXT_APP_BASE_URL || '/'
+  if (url.pathname.startsWith(prefix)) url.pathname = '/' + url.pathname.slice(prefix.length)''')
+patch('app/components/auth/provider-hint/index.vue','{{ discovery.provider ?','{{ viviLanguage === "zh-CN" ? "已识别 " + (discovery.provider || discovery.incoming.host) : discovery.provider ?')
+(root/'app/plugins/vivi.client.js').write_text('export default defineNuxtPlugin(() => {\n'+(here/'preview.js').read_text(encoding='utf8')+(here/'calendar.js').read_text(encoding='utf8')+'\n})',encoding='utf8')
+patch('app/components/open-source-note/index.vue','  if (props.short)', '''  if (viviLanguage.value==='zh-CN') return props.short?'开源软件':'开源邮箱，基于'
+  if (props.short)''')
+patch('app/components/open-source-note/index.vue',"{{ ' by ' }}",'''{{ viviLanguage === "zh-CN" ? " " : " by " }}''')
+from localize import install
+install(root)
+env = dict(os.environ,ELECTRON_SKIP_BINARY_DOWNLOAD='1',NUXT_TELEMETRY_DISABLED='1',NODE_OPTIONS='--max-old-space-size=8192')
+def run(*args):
+    subprocess.run(['npx.cmd' if os.name=='nt' else 'npx','-y','pnpm@12.16.1',*args],cwd=root,env=env,check=True)
+run('install','--frozen-lockfile','--ignore-scripts')
+run('build')
+if stage.exists(): shutil.rmtree(stage)
+shutil.copytree(root/'.output',stage)
+shutil.copy(root/'LICENSE',stage/'LICENSE')
+for name in ['service.mjs','agent.mjs','archive.mjs']:
+    shutil.copy(here/name,stage/name)
+subprocess.run(['npm.cmd' if os.name=='nt' else 'npm','install','--prefix',str(stage),'--no-audit','--no-fund','--ignore-scripts','--no-save','yauzl@3.4.0'],check=True,env=env)

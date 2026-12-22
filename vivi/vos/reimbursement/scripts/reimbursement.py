@@ -10,6 +10,7 @@ back on its own.
 from __future__ import annotations
 
 import argparse
+import base64
 import datetime as dt
 import hashlib
 import json
@@ -159,7 +160,8 @@ def cmd_ledger(args) -> dict:
                     continue
                 results.append({
                     "id": manifest["id"], "project": str(root.parent),
-                    "status": manifest.get("status"), "updated_at": manifest.get("updated_at"),
+                    "status": manifest.get("status"),
+            "lifecycle": "completed" if manifest.get("status") == "filled" else "draft", "updated_at": manifest.get("updated_at"),
                     "exports": manifest.get("exports") or [],
                 })
     return {"ok": True, "items": sorted(results, key=lambda item: item["updated_at"] or "", reverse=True)}
@@ -358,6 +360,20 @@ def cmd_init(args) -> dict:
     applicant = (args.applicant or "").strip()
     if not applicant:
         raise WorkflowError("missing-applicant", "缺少报销人")
+    chat = getattr(args, "chat", None)
+    if chat and not getattr(args, "_locked", False):
+        ROOT.mkdir(parents=True, exist_ok=True)
+        with _Lock(ROOT, ".chat.lock"):
+            args._locked = True
+            return cmd_init(args)
+    chat_key = hashlib.sha256(chat.encode()).hexdigest() if chat else None
+    if chat_key:
+        for folder in _apps():
+            current = _load(folder)
+            if current.get("chat_key") == chat_key and current["status"] != "filled":
+                if current["form"]["applicant"] != applicant:
+                    raise WorkflowError("draft-conflict", "当前会话已有其他报销人的草稿，请先确认处理方式")
+                return {"ok": True, "app": current["id"], "resumed": True, "missing": _missing(current["form"])}
     config = _config()
     department = (args.department or "").strip() or str(config.get("department") or "").strip()
     category = (args.category or "").strip() or str(config.get("category") or "").strip()
@@ -373,6 +389,7 @@ def cmd_init(args) -> dict:
         "created_at": _now(),
         "updated_at": _now(),
         "status": "collecting",
+        "chat_key": chat_key,
         "applicant": applicant,
         "department": (args.department or "").strip(),
         "category": (args.category or "").strip(),
@@ -664,6 +681,7 @@ def cmd_update(args) -> dict:
             if index < 0 or index >= len(form["rows"]):
                 raise WorkflowError("row-out-of-range", f"没有第 {raw} 行")
             del form["rows"][index]
+        manifest["status"] = "needs_review"
         _save(app_dir, manifest)
         return {"ok": True, "app": manifest["id"], "form": form}
 
@@ -676,6 +694,7 @@ def cmd_list(args) -> dict:
             {
                 "id": manifest["id"],
                 "status": manifest.get("status"),
+            "lifecycle": "completed" if manifest.get("status") == "filled" else "draft",
                 "applicant": manifest.get("applicant"),
                 "category": manifest.get("category"),
                 "rows": len(manifest["form"]["rows"]),
@@ -827,6 +846,8 @@ def cmd_fill(args) -> dict:
             return result
         try:
             _pack_report(app_dir, output, archive, manifest["materials"])
+            record["zip_sha256"] = _sha256(archive)
+            record["amount"] = receipt["totals"]["amount"]
             record["zip_path"] = str(archive.relative_to(app_dir))
             _save(app_dir, manifest)
         except (OSError, WorkflowError) as error:
@@ -836,6 +857,46 @@ def cmd_fill(args) -> dict:
                 raise
             raise WorkflowError("package-failed", "打包失败，请检查项目存储后重新出单") from error
         return {**result, "zip_path": str(archive)}
+
+
+def cmd_mail(args) -> dict:
+    """Create a draft payload only from the latest verified export."""
+    app_dir = _resolve_app(args.app)
+    with _Lock(app_dir):
+        manifest = _load(app_dir)
+        record = (manifest.get("exports") or [{}])[-1]
+        if manifest["status"] != "filled" or not record.get("zip_sha256"):
+            raise WorkflowError("package-required", "请核对当前明细并确认生成含原件的压缩包")
+        archive = (app_dir / record["zip_path"]).resolve()
+        if archive.parent != (app_dir / "out").resolve() or not archive.is_file():
+            raise WorkflowError("package-missing", "未找到已确认的报销包，请重新出单")
+        if archive.stat().st_size > 16 * 1024 * 1024:
+            raise WorkflowError("package-too-large", "压缩包超过 16 MiB，不能作为邮件附件提交")
+        raw = archive.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != record["zip_sha256"]:
+            raise WorkflowError("package-changed", "报销包已被修改，请重新核对并出单")
+        with zipfile.ZipFile(archive) as bundle:
+            names = bundle.namelist()
+        form = manifest["form"]
+        who, dept, category = (form[key] for key in ("applicant", "department", "category"))
+        total = record["amount"]
+        count = len(names) - 1
+        if args.lang == "en":
+            subject = f"Expense reimbursement | {who} | CNY {total}"
+            body = (f"Hello,\n\nPlease review my {category} expenses totaling CNY {total}. "
+                    f"The attached ZIP contains the expense form and {count} supporting files.\n\n"
+                    f"Thank you,\n{who}\n{dept}")
+        else:
+            subject = f"费用报销申请｜{dept} · {who}｜{total} 元"
+            body = (f"您好，\n\n现提交{category}类费用报销申请，报销金额合计 {total} 元。"
+                    f"附件压缩包内含费用报销单和 {count} 份原始材料，请查收并审核。\n\n谢谢！\n{who}\n{dept}")
+        draft = {"to": args.to or [], "subject": args.subject or subject, "bodyText": args.body or body}
+        if not args.payload:
+            return {"ok": True, "draft": draft, "archive": archive.name, "files": names, "bytes": len(raw)}
+        if sys.stdout.isatty():
+            raise WorkflowError("pipe-required", "请将输出直接通过管道传给 Vivi Mail")
+        draft["archive"] = {"name": archive.name, "base64": base64.b64encode(raw).decode("ascii")}
+        return {"action": "draft:update", "args": [draft]}
 
 
 def cmd_config(args) -> dict:
@@ -918,6 +979,7 @@ def cmd_status(args) -> dict:
         apps.append({
             "id": manifest["id"],
             "status": manifest.get("status"),
+            "lifecycle": "completed" if manifest.get("status") == "filled" else "draft",
             "applicant": manifest.get("applicant"),
             "department": form.get("department") or manifest.get("department"),
             "category": form.get("category") or manifest.get("category"),
@@ -959,6 +1021,7 @@ def main(argv: list[str] | None = None) -> int:
     init.add_argument("--department")
     init.add_argument("--category")
     init.add_argument("--filler")
+    init.add_argument("--chat")
     init.set_defaults(handler=cmd_init)
 
     add = sub.add_parser("add")
@@ -1021,6 +1084,15 @@ def main(argv: list[str] | None = None) -> int:
     preview = sub.add_parser("preview", help="核验表格与制度提示，不生成文件")
     preview.add_argument("--app")
     preview.set_defaults(handler=cmd_fill, preview=True, package=False)
+
+    mail = sub.add_parser("mail", help="预览邮件与附件清单，或通过管道交给 Vivi Mail 起草")
+    mail.add_argument("--app", required=True)
+    mail.add_argument("--to", action="append")
+    mail.add_argument("--subject")
+    mail.add_argument("--body")
+    mail.add_argument("--lang", choices=["zh", "en"], default="zh")
+    mail.add_argument("--payload", action="store_true")
+    mail.set_defaults(handler=cmd_mail)
 
     args = parser.parse_args(argv)
     try:

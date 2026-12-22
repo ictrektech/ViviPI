@@ -37,6 +37,30 @@
   });
   control('quit','×','结束会话','End session',()=>send('quit'));
   labels.push([get("micBtn"),"切换语音","Start Voice"],[get("stopBtn"),"中断当前任务 (Esc)","Stop"]);
+  const paths = {
+    micBtn:'M9 5a3 3 0 1 1 6 0v6a3 3 0 1 1-6 0ZM5 10v1a7 7 0 0 0 14 0v-1m-7 8v4',
+    stopBtn:'M6 6h12v12H6Z', pen:'m4 16 13-13 4 4-13 13-5 1ZM14 6l4 4',
+    arrow:'M4 20 20 4M7 4h13v13', circle:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0',
+    erase:'M8 20 2 14 14 2l8 8-10 10ZM7 9l8 8m-4 3h10',
+    preview:'M3 4h18v16H3ZM14 4v16', quit:'M5 5l14 14M5 19 19 5',
+  };
+  for (const [button] of labels) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const icon = document.createElementNS(ns,'svg');
+    icon.setAttribute('viewBox','0 0 24 24');
+    icon.setAttribute('aria-hidden','true');
+    const path = document.createElementNS(ns,'path');
+    path.setAttribute('d',paths[button.id]);
+    icon.append(path);
+    button.replaceChildren(icon);
+    if (button.id === 'micBtn') {
+      // The runtime replaces the microphone label when listening changes.
+      new MutationObserver(() => {
+        if (!button.contains(icon)) button.replaceChildren(icon);
+        button.setAttribute('aria-pressed',String(button.classList.contains('mic-on')));
+      }).observe(button,{childList:true,attributes:true,attributeFilter:['class']});
+    }
+  }
   const translate = () => {
     const lang = document.documentElement.lang;
     const zh = lang.startsWith('zh');

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { ScheduledTask, ScheduledTaskRun } from "@pi-desktop/shared";
+import { invoke } from "../../lib/api";
+import { IPC, type ScheduledTask, type ScheduledTaskRun } from "@pi-desktop/shared";
 import { Badge, Button, cx } from "../../components/ui";
 import { IconChevronDown, IconExternal } from "../../components/icons";
 import { PERMISSION_MODE_I18N_KEYS } from "../../lib/permission-mode-labels";
@@ -110,6 +111,15 @@ export function ScheduledTaskDetail({
           <Button size="sm" variant="primary" disabled={busy || running || !runningKnown} onClick={onRunNow}>
             {t(running ? "scheduled.statusRunning" : "scheduled.runNow")}
           </Button>
+          {window.piDesktop?.invoke && task.enabled && task.nextRunAt && task.cadence !== "manual" && (
+            <Button size="sm" disabled={busy} onClick={() => {
+              void invoke(IPC.invoke.viviSettings, "mail", locale, {
+                id: "vivipi-" + task.id, title: task.title, at: task.nextRunAt,
+              }).catch(error => window.alert(String(error)));
+            }}>
+              {locale.startsWith("zh") ? "导入邮箱日历" : "Add to mail calendar"}
+            </Button>
+          )}
           <Button size="sm" disabled={busy} onClick={onEdit}>
             {t("scheduled.edit")}
           </Button>

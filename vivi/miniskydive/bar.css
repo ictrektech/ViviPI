@@ -1,32 +1,40 @@
 html {background:transparent}
-body {overflow:hidden;background:#111723f7;border:1px solid #8fadc355;border-radius:18px;color:#f3f6fa;padding:6px 10px;gap:4px}
+body {overflow:hidden;background:#19191bf9;border:1px solid #ffffff29;border-radius:14px;color:#f3f6fa;padding:6px 10px;gap:4px}
 header {padding:0 2px;min-height:37px;gap:6px;border:0;background:none;-webkit-app-region:drag}
 .brand {gap:7px;font-size:13px;white-space:nowrap}
 .badge {padding:3px 6px;font-size:10px;max-width:99px;overflow:hidden}
 .controls {gap:4px;flex-wrap:nowrap;min-width:0;overflow-x:auto;scrollbar-width:none;-webkit-app-region:no-drag}
 .controls :is(label,select,#refreshDevBtn,#mini-draw) {display:none!important}
 .controls button {padding:4px 7px;border-radius:8px;min-width:28px;min-height:29px;white-space:nowrap;font:600 13px system-ui}
-.controls button[aria-pressed=true] {color:#101923;background:#76ddc9}
-#stopBtn {display:block!important}
-#quit {color:#ff9e98;font-size:18px}
 #mode {color:#88ddcf;font-size:12px}
 #mode.live {color:#ffb36d}
 body:not(.preview) :is(.stage,.log) {display:none}
 body:not(.preview) main {display:block}
 body:not(.preview) .sidebar {background:none;display:block;border:none}
 body:not(.preview) footer {padding:0;background:none;border:0;display:flex;gap:7px}
-body:not(.preview) #promptInput {flex:1;min-width:0;background:#080e1990;height:39px;padding:7px 12px}
-button:focus-visible,input:focus-visible {outline:2px solid #7dd3fc;outline-offset:-2px}
+body:not(.preview) #promptInput {flex:1;min-width:0;background:#26262a;height:39px;padding:7px 12px}
+button:focus-visible,input:focus-visible {outline:2px solid #bfaaff;outline-offset:-2px}
 body.preview main {grid-template-columns:1fr minmax(220px,35%)}
 body.preview .stage {min-width:0}
 body.preview #screenImg {pointer-events:none}
 body header {height:37px;flex-shrink:0}
 body header .controls {flex-wrap:nowrap}
 body header :is(#micBtn,#stopBtn) {font-size:0;width:32px;flex-shrink:0}
-body header #micBtn::after {content:"🎙";font-size:16px}
-body header #stopBtn::after {content:"■";font-size:13px}
 body header .brand .badge {max-width:110px;min-width:0}
 body header .brand {min-width:0}
 body header .brand #statusText {text-overflow:ellipsis;overflow:hidden}
 body header .controls {flex-shrink:0}
 @media(max-width:540px) {body header .badge {display:none}}
+body{--panel:#222226;--border:#39393f;--accent:#c4adff}
+body .brand .badge{background:transparent;border:0;color:#c3c3ce}
+body .controls button{display:grid;place-items:center;background:none;color:#e3e3eb;border:0;width:30px;height:30px;padding:0;transition:background-color .12s}
+body .controls button:hover{background:#ffffff18}
+body .controls button[aria-pressed=true],body .controls button.mic-on{color:#d3c1ff;background:#a486ff38}
+body .controls svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;fill:none}
+body #stopBtn{display:grid!important;color:#ff8286}
+#stopBtn svg{fill:currentColor}
+#quit:hover{background:#a22d39;color:white}
+body #sendBtn{color:#211634;background:#bea6ff;border:none;padding-inline:17px}
+body #promptInput{border-color:#414147;color:white}
+body #promptInput::placeholder{color:#b1b1bd}
+@media(prefers-reduced-motion:reduce){body button{transition:none!important}}

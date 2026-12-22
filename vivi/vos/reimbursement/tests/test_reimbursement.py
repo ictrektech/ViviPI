@@ -296,6 +296,24 @@ class WorkflowTests(unittest.TestCase):
         self.assertTrue(exported.is_file())
         self.assertEqual(openpyxl.load_workbook(exported)["报销单模板一 (3)"]["K5"].value, "办公费")
 
+        args = SimpleNamespace(app=app, lang="zh", to=["finance@example.com"], body=None, subject=None, payload=False)
+        info = reimbursement.cmd_mail(args)
+        self.assertIn("108.93", info["draft"]["bodyText"])
+        self.assertEqual(len(info["files"]), 2)
+        self.assertNotIn("base64", str(info))
+        archive = exported.parent / info["archive"]
+        archive.write_bytes(b"changed")
+        self.assertEqual(reimbursement.main(["mail", "--app", app]), 2)
+        reimbursement.main(["update", "--app", app, "--header", "pages=3"])
+        self.assertEqual(reimbursement.main(["mail", "--app", app]), 2)
+
+    def test_resume_chat_draft(self):
+        command = ["init", "--chat", "one", "--applicant", "张三"]
+        self.assertEqual(reimbursement.main(command), 0)
+        self.assertEqual(reimbursement.main(command), 0)
+        self.assertEqual(len(list(self.root.glob("*/manifest.json"))), 1)
+        self.assertEqual(reimbursement.main(command[:-1] + ["李四"]), 2)
+
     def test_cloud_mode_requires_fields(self):
         reimbursement.main(["init", "--applicant", "张三", "--category", "管理"])
         app = self.app_id()

@@ -1,12 +1,95 @@
-:root {color-scheme:light dark;font:14px/1.5 system-ui}
-:root.dark {color-scheme:dark}
-body {max-width:760px;margin:auto;padding:14px 22px}
-p {opacity:.8}
-details {border-block-start:1px solid color-mix(in srgb,CanvasText 15%,transparent);padding-block:12px}
-summary {font-weight:600;cursor:pointer}
-label {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-block:10px;overflow-wrap:anywhere}
-input,select,button {font:inherit;color:inherit;background:Canvas;border:1px solid color-mix(in srgb,CanvasText 22%,transparent);border-radius:6px;padding:5px 9px}
-input:not([type=checkbox]),select {box-sizing:border-box;width:min(100%,340px)}
-button {cursor:pointer;margin-inline-end:6px;margin-block:4px}
-button:first-child {background:Highlight;color:HighlightText}
-footer {position:sticky;bottom:0;background:Canvas;padding-block:10px}
+:root {
+  color-scheme:light dark;
+  --bg:light-dark(#fcfcfd,#17171a);
+  --paper:light-dark(#fff,#202024);
+  --ink:light-dark(#191d26,#f4f5fa);
+  --muted:light-dark(#586170,#bdc3ce);
+  --line:light-dark(#e4e4e8,#343439);
+  --blue:light-dark(#6243c4,#b59bff);
+  --tint:light-dark(#f1ecff,#352c50);
+  --green:light-dark(#137534,#6bd895);
+  --red:light-dark(#bb2732,#ff9298);
+  --lift:0 1px 3px #131d3510;
+  font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  background:var(--bg);color:var(--ink);accent-color:var(--blue)
+}
+:root.dark,:root[data-theme=dark]{color-scheme:dark}
+:root[data-theme=light]{color-scheme:light}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;overflow-wrap:anywhere}
+main,body.control{max-width:860px;margin:auto;padding:0 clamp(14px,4vw,30px) 22px}
+.top{display:flex;align-items:center;gap:14px;padding:20px 0 16px;margin-block-end:4px}
+.top h1{font-size:22px;letter-spacing:-.5px;line-height:1.2;margin:0}
+svg{display:block;flex-shrink:0}
+h2,h3,legend{font-size:16px;line-height:1.35;font-weight:620;margin:16px 0 9px}
+p,small{font-size:13px;line-height:1.5;color:var(--muted);margin:8px 0}
+input,select,button{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:7px 10px;min-width:0;max-width:100%}
+button,summary,select,input[type=checkbox]{cursor:pointer;touch-action:manipulation}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;box-shadow:var(--lift);font-weight:520;line-height:1.25;min-height:34px;padding:7px 14px}
+button:hover:not(:disabled),summary:hover{background:color-mix(in srgb,var(--ink) 5%,var(--paper))}
+button:active:not(:disabled){transform:scale(.98);filter:brightness(.94)}
+button.primary,#save-button{background:light-dark(#6545ce,#bca4ff);color:light-dark(white,#161125);border-color:transparent}
+button.primary:hover:not(:disabled),#save-button:hover:not(:disabled){filter:brightness(.93)}
+button:disabled{opacity:.55;cursor:default}
+button.danger{color:var(--red)}
+input:read-only:not([type=checkbox]){color:var(--muted);background:var(--bg)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+summary{padding:12px 3px;list-style:none;display:flex;align-items:center;gap:9px;font-weight:550;border-radius:5px}
+summary::after{content:"";width:7px;height:7px;border:solid var(--muted);border-width:0 1.6px 1.6px 0;transform:rotate(-45deg);margin-inline-start:auto;margin-inline-end:3px;flex-shrink:0}
+details[open]>summary::after{transform:rotate(45deg)}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--paper);box-shadow:var(--lift)}
+.state{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:13px;font-weight:550}
+.state::before{content:"";width:9px;height:9px;background:#9098a6;border-radius:50%;flex-shrink:0}
+.online{color:var(--green)}
+.online::before{background:#16b457}
+@media(prefers-reduced-motion:no-preference){
+  summary::after{transition:transform .18s ease-out}
+  button{transition:transform .1s ease-out,background-color .12s}
+}
+@media(max-width:500px){.top{gap:9px}.top h1{font-size:20px}.top button{padding:7px 10px}}
+
+.glyph{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.glyph.more{stroke-width:3.5}
+.state::before{width:7px;height:7px}
+.state.online{color:var(--muted)}
+.online::before{background:light-dark(#20925e,#8ee5b0)}
+body.control{padding-bottom:0;scroll-padding-bottom:100px}
+.control .top{margin-bottom:14px}
+
+.control form{display:flex;flex-direction:column;min-height:calc(100dvh - 87px)}
+.control .top{padding:23px 0 19px;margin:0}
+.engines{display:flex;background:light-dark(#eeeef1,#141416);padding:2px;border:1px solid var(--line);border-radius:8px}
+.engines button{flex:1;padding:6px 4px;box-shadow:none;border:0;background:transparent;color:var(--muted);font-size:14px;gap:9px}
+.engines button[aria-pressed=true]{background:light-dark(white,#343439);box-shadow:0 1px 4px #0002;color:var(--ink)}
+.control h2{color:var(--muted);font-size:13px;font-weight:500;margin:21px 0 8px}
+.control .surface{border-block:1px solid var(--line)}
+.control .permissions{margin-top:14px}
+.control .permissions small{margin:0;color:var(--red)}
+.control #advanced{margin:0 0 20px;border-top:0}
+.control label{margin-inline:3px;padding:10px 0;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;position:relative}
+.control label+label,#fields details+details{border-top:1px solid var(--line)}
+.control label>span:first-of-type{flex:1}
+.control input:not([type=checkbox]),.control select{width:57%}
+.control input[type=checkbox]{appearance:none;position:relative;flex-shrink:0;padding:0;width:34px;height:20px;border:0;background:light-dark(#bbbfc7,#63656f);border-radius:15px;margin:0}
+.control input[type=checkbox]::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0003}
+.control input:checked{background:light-dark(#7252db,#9d7aff)}
+.control input:checked::after{transform:translateX(14px)}
+@media(prefers-reduced-motion:no-preference){.control input[type=checkbox]::after{transition:transform .18s ease-out}}
+.control label:has(.choice) select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.control label:has(.choice):focus-within{outline:2px solid var(--blue);border-radius:6px}
+.choice{width:65%;text-align:end;padding-inline-end:18px;color:var(--ink);position:relative;pointer-events:none}
+.choice::after{content:"⌄";position:absolute;inset-inline-end:0;top:calc(50% - 13px);font-size:18px}
+
+.control details p,.control details button{margin:5px 16px 12px}
+.control details details{margin:0 12px}
+.control details[open]>summary{color:var(--blue)}
+.control details[open]{padding-bottom:6px}
+#actions{display:flex;flex-wrap:wrap;gap:9px}
+#actions [data-key=save]{margin-inline-start:auto}
+#status:not(:empty){margin-bottom:8px;color:var(--muted)}
+.control footer{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);margin-top:auto;padding:14px 0;z-index:2}
+.control :is(input,select,button,summary){scroll-margin-block:12px 110px}
+@media(max-width:600px){.engines button{font-size:13px;gap:5px}#actions button{font-size:13px;padding:7px 9px}.control #fields label{flex-wrap:wrap}.control #fields label:not(:has([type=checkbox]))>*{flex-basis:100%}}
+
+#actions [data-key=refresh]{border:none;box-shadow:none;background:none;padding:6px}

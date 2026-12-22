@@ -102,7 +102,7 @@ export function registerAppIpc({
     if (page === "locale") return;
     if (page === "update") return integration.checkUpdates(locale);
     if (page === "vos") return integration.showVosHosts();
-    if (page === "mail") return integration.showOpenMail(locale);
+    if (page === "mail") return integration.showOpenMail(locale, command);
     if (page === "mini") return integration.showMiniSkydive();
     throw new Error("Unknown ViviPI settings page");
   });
