@@ -1,3 +1,4 @@
+import { supported } from './vision.mjs';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -17,7 +18,7 @@ export function directModels(config, auth = {}) {
   }
   for (const rule of config.config?.providerConfigRules?.providerRules ?? []) {
     const { api, access, personalModelIds, builtinModelIds, enabled } = rule.config;
-    if (enabled === false || api?.type !== wire) continue;
+    if (enabled === false || access?.type === 'zhipu-account' || api?.type !== wire) continue;
     for (const id of new Set([...(personalModelIds ?? []), ...(builtinModelIds ?? [])])) {
       const model = byModel.get(JSON.stringify([rule.providerId, id]));
       if (model?.enabled === false || model?.properties?.inputFormat?.supportsImage === false) continue;
@@ -39,15 +40,16 @@ export function directModels(config, auth = {}) {
 
 export function schedulerModels(body, { origin, key }) {
   if (Array.isArray(body.data)) return body.data.flatMap(host =>
-    (host.models ?? []).filter(m => m.api === wire && m.vision).map(m => ({
+    (host.models ?? []).filter(m => supported.has(m.api) && m.vision).map(m => ({
       id: host.id + ':' + m.id, label: host.name + ' · ' + m.name,
-      model: m.id, url: origin + '/_vivicode/scheduler/' + host.id + '/v1', token: key,
+      model: m.id, api:m.api, url: origin + '/_vivicode/scheduler/' + host.id + '/v1', token: key,
     })));
   return Object.entries(body).flatMap(([id, p]) =>
-    id.endsWith('-chat') && p.settings.baseURL.startsWith(origin + '/hosts/')
+    /-(chat|responses|messages)$/.test(id) && p.settings?.baseURL?.startsWith(origin + '/hosts/')
       ? Object.values(p.models).filter(m => m.capabilities.input.includes('image')).map(m => ({
           id: id + ':' + m.modelID, label: p.name + ' · ' + m.name, model: m.modelID,
           url: p.settings.baseURL, token: key,
+          api:id.endsWith('-messages') ? 'anthropic-messages' : id.endsWith('-responses') ? 'openai-responses' : wire,
         })) : []);
 }
 
@@ -58,7 +60,7 @@ async function read(path) {
 export async function catalog(bridge, codeDir, providers) {
   const env = process.env;
   const dir = env.OPENCODE_CONFIG_DIR || join(env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'opencode');
-  const direct = codeDir
+  const direct = codeDir && Array.isArray(providers) ? [] : codeDir
     ? directModels(await read(env.ZCODE_PERSONAL_PROVIDER_CONFIG_FILE || join(codeDir, 'provider_config.json')))
     : providers ? directModels(providers) : directModels(await read(env.OPENCODE_CONFIG || join(dir, 'opencode.json')),
         await read(join(env.XDG_DATA_HOME || join(homedir(), '.local/share'), 'opencode', 'auth.json')));
@@ -70,7 +72,8 @@ export async function catalog(bridge, codeDir, providers) {
   }
   const [chat, audio] = await Promise.all(['chat', 'audio'].map(kind =>
     get('/v1/' + kind + (kind === 'chat' ? '/providers' : '/models')).catch(() => ({}))));
-  return { vision: [...direct, ...schedulerModels(chat, bridge ?? {})],
+  return { vision: [...(Array.isArray(providers?.runtime ?? providers) ? (providers.runtime ?? providers).filter(m=>supported.has(m.api)).map(m=>({...m,runtime:true})) : []),
+      ...direct, ...schedulerModels(chat, bridge ?? {})].filter((m,i,all)=>all.findIndex(x=>x.id===m.id)===i),
     speech: (audio.data ?? []).map(m => ({ id: m.id, label: m.name, model: m.id,
       url: bridge.origin + '/v1/audio/transcriptions', token: bridge.key })) };
 }

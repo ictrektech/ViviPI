@@ -510,7 +510,10 @@ export async function configureVosAsr() {
   return { origin: asrBridge.origin, key: asrBridge.key };
 }
 
-let currentHost;
+let currentHost, controlAccounts;
+export function setControlAccounts(accounts, codex) {
+  controlAccounts = { listModels:id=>accounts.listModels(id), resolveAuth:id=>accounts.resolveAuth(id), codex };
+}
 let queue = Promise.resolve();
 function refreshCatalog() {
   asrBridge?.invalidateModels();
@@ -537,7 +540,7 @@ export async function showMiniSkydive() {
   if (!currentHost) throw new Error('ViviPI is starting');
   await initializing;
   miniModule = await import('../miniskydive/main.mjs');
-  return miniModule.showMini(asrBridge, undefined, uiLocale, () => miniProviders(currentHost));
+  return miniModule.showMini(asrBridge, undefined, uiLocale, async selection => { const result = await miniProviders(currentHost, controlAccounts, selection); return selection ? result.runtime : result; });
 }
 export async function documents() {
   if (!agentSkills) return [];

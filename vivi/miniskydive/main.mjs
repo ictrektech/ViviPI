@@ -1,3 +1,4 @@
+import { visionSession } from './vision.mjs';
 import { settingsPane } from './pane.mjs';
 import { explainPermission, preflight, workerAccess } from './permissions.mjs';
 import { floatingOptions, isLayer, mountBar } from './desktop.mjs';
@@ -56,7 +57,8 @@ function stop() {
 }
 app.on('before-quit', stop);
 
-async function launch(config) {
+async function launch(config, session) {
+  delete config.modelProfiles;
   setConsoleLanguage(config.locale || (config.zh ? 'zh' : 'en'));
   const local = !config.websocket && ['auto',mac ? 'macos':'windows'].includes(config.agent.device_target);
   config.floating = local;
@@ -68,6 +70,7 @@ async function launch(config) {
   worker = child;
   child.stdin.on('error', () => child.kill());
   child.once('exit', () => {
+    session?.close();
     if (worker === child) { worker = undefined; consoleWindow?.destroy(); }
   });
   const port = await new Promise((resolve, reject) => {
@@ -161,7 +164,7 @@ ipcMain.handle('vivi:mini', async (event, action, input) => {
     for (const key of Object.keys(defaults)) data[key] = { ...defaults[key], ...data[key] };
     // Ignore the retired simulation preference in encrypted profiles.
     defaults.agent.dry_run = data.agent.dry_run = false;
-    owner.models = await catalog(owner.bridge, owner.codeDir, await owner.providers?.());
+    owner.models = await catalog(owner.bridge, owner.codeDir, await Promise.resolve(owner.providers?.()).catch(() => []));
     const labels = rows => rows.map(({ id, label }) => ({ id, label }));
     return { data, defaults, vision: labels(owner.models.vision), speech: labels(owner.models.speech), mac };
   }
@@ -238,8 +241,19 @@ ipcMain.handle('vivi:mini', async (event, action, input) => {
     if (input.llm.fallback_base_url && !input.fallback && input.token &&
         new URL(input.llm.fallback_base_url).origin !== url.origin) throw new Error('Separate fallback key required');
     if (owner.blocked()) throw new Error('enterprise_mode');
-    await launch(input);
-    if (input.floating && !event.sender.isDestroyed()) event.sender.getOwnerBrowserWindow()?.minimize();
+    let session;
+    if (vision?.runtime || (vision?.api && vision.api !== 'openai-chat-completions')) {
+      const resolve = async () => {
+        if (!vision.runtime) return vision;
+        const rows = await owner.providers(vision.id);
+        return Array.isArray(rows) ? rows.find(row => row.id === vision.id) : undefined;
+      };
+      session = await visionSession(vision, resolve, owner.blocked);
+      input.llm.base_url = session.url;
+      input.token = session.token;
+    }
+    try { await launch(input, session); }
+    catch (error) { session?.close(); throw error; }
     return true;
   } catch { stop(); throw new Error('MiniSkydive startup failed'); }
   finally { pending = false; }

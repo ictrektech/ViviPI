@@ -117,8 +117,8 @@ async function load(reuse = false) {
   byId('title').textContent = t('桌面控制','Desktop control');
   byId('more').textContent = t('高级设置','Advanced settings');
   const guidance = t(
-    '仅支持兼容 OpenAI Chat Completions 的视觉模型。启动后屏幕内容会发送给所选模型，首次使用本地语音识别需下载模型。关闭悬浮条或控制台即可停止。 ',
-    'Choose a vision model compatible with OpenAI Chat Completions. Screens are sent to that model. Local speech recognition downloads weights on first use. Close the bar or console to stop. ') +
+    '请选择可接收截图的视觉模型。启动后屏幕内容会发送给所选模型，首次使用本地语音识别需下载模型。关闭悬浮条或控制台即可停止。 ',
+    'Choose a model that supports screenshots. Screens are sent to that model. Local speech recognition downloads weights on first use. Close the bar or console to stop. ') +
     (mac ? t('实控需要屏幕录制、辅助功能和输入监控，语音另需麦克风。', 'Live control needs Screen Recording, Accessibility and Input Monitoring. Voice needs Microphone.')
       : t('请允许桌面应用使用麦克风。无法控制权限更高的窗口。', 'Allow desktop microphone access. Elevated windows cannot be controlled.'));
   const models = byId('models');
@@ -140,6 +140,16 @@ async function load(reuse = false) {
     if (data.engine === key) element(models,'p',description);
     option.onclick = async () => {
       if (data.engine === key) return;
+      // Keep both sets of fields in the encrypted settings file, including unsaved edits.
+      const profiles = data.modelProfiles ??= {};
+      const profile = () => Object.fromEntries(['vision','llm','token','fallback','audio','asr','speech']
+        .map(field => [field, structuredClone(data[field])]));
+      profiles[data.engine] = profile();
+      const next = profiles[key];
+      if (next) {
+        for (const field of Object.keys(profiles[data.engine])) data[field] = next[field];
+        delete profiles[key];
+      }
       data.engine = key;
       try { await load(true); } catch { statusLine.textContent = message(); }
       models.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
@@ -150,6 +160,7 @@ async function load(reuse = false) {
   picks.className = 'surface';
   field(picks, t('视觉模型','Vision model'), data, 'vision', [{ id:'', label:t('手动配置','Manual') }, ...vision]);
   field(picks, t('语音识别','Speech recognition'), data, 'audio', [{ id:'', label:t('下方 ASR 配置','ASR settings below') }, ...speech]);
+  element(models,'p',t('两个引擎分别保存模型。可使用主应用账号、VOS 主机，或选择「手动配置」填写独立地址和密钥。','Each engine remembers its own models. Choose an app account, a VOS host or Manual for a separate endpoint and key.'));
   const override = t('选择已有模型会覆盖下方对应的地址、模型和密钥。已选视觉模型不使用备用接口。', 'Selected models override the corresponding endpoint, model and key below. Linked vision models disable fallback.');
   const titles = { llm:t('模型与备用接口','Model and fallback'), agent:t('设备与控制','Device and control'),
     context:t('上下文与记忆','Context and memory'), asr:t('语音识别','Speech recognition'), vad:t('语音活动检测','Voice activity detection') };
@@ -241,7 +252,7 @@ async function load(reuse = false) {
   element(help, 'p', t('选择视觉模型，点击启动，确认实控后输入任务。运行记录保存在 runs dir 指定的位置，可能包含屏幕和语音转录。', 'Choose a vision model, start and confirm live control. The runs dir can contain screen history and transcripts.'));
   element(help,'p',t('macOS 首次使用语音时，在权限中点「麦克风」授权。Freefall 遇到鼠标移动时暂停，静止 1.5 秒后重新检查屏幕。点击、拖动、滚动或按键会停止任务。','On macOS, click Microphone under Permissions to allow voice. Freefall pauses during pointer movement and checks the screen after 1.5 seconds idle. Clicking, dragging, scrolling or pressing a key stops the task.'));
   element(help,'p',t('拖动引擎名称可移动悬浮条。单击麦克风切换语音。画笔、箭头和圆圈用于主屏标注，再点同一工具恢复桌面操作。方框切换预览。红色方块中断任务，× 结束会话。','Drag the engine name to move the bar. Toggle voice with the microphone. Click the active pen, arrow or circle again to return to desktop control. The square toggles preview. Red stops the task. × ends the session.'));
-  element(help, 'p', t('桌面功能使用私有会话，不开放公共控制 API。视觉接口为 POST <base_url>/chat/completions，要求支持 image_url。HTTP 语音识别向 endpoint 发送含 file 和 model 的 multipart/form-data。手动填写时使用独立的 Bearer 密钥。', 'Desktop sessions are private. No public control API is exposed. POST <base_url>/chat/completions requires image_url. HTTP ASR posts multipart/form-data with file and model to endpoint. Use separate Bearer keys for manual configuration.'));
+  element(help, 'p', t('桌面功能使用私有会话，不开放公共控制 API。主应用或 VOS 可使用 Chat Completions、Responses 和 Messages。手动视觉接口为 POST <base_url>/chat/completions，要求支持 image_url。HTTP 语音识别向 endpoint 发送含 file 和 model 的 multipart/form-data。手动填写时使用独立的 Bearer 密钥。', 'Desktop sessions are private. No public control API is exposed. App and VOS models support Chat Completions, Responses and Messages. Manual POST <base_url>/chat/completions requires image_url. HTTP ASR posts multipart/form-data with file and model to endpoint. Use separate Bearer keys for manual configuration.'));
   element(help, 'p', t('切换引擎前先停止会话。Freefall 仅使用本机桌面，要求流式返回，拒绝需要额外确认的操作。外部连接、备用模型、手机和长期记忆仅用于 MiniSkydive。', 'Stop the session before switching. Freefall uses a local desktop and a streaming model. Actions needing further confirmation are denied. External sessions, fallback models, phones and long-term memory apply only to MiniSkydive.'));
   for (const line of [override,shortcuts,escape]) element(help,'p',line);
   for (const [group, title] of Object.entries(titles)) {

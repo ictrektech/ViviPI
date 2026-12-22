@@ -11,6 +11,7 @@ interface DesktopIM {
     subscribe: typeof import("./lan-webui/agent-tap").onLanAgentEvent, render: (value: string) => string): void;
 }
 interface Desktop {
+  setControlAccounts(accounts: import("./oauth").VendorOAuth, codex: typeof import("./live-voice/auth-resolver").resolveCodexRequestAuth): void;
   start(host: HostProcess): Promise<void>;
   checkUpdates(locale: string): Promise<void>;
   setLocale(locale: string): void;

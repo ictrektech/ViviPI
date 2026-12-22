@@ -321,6 +321,13 @@ const vendorOAuth = new VendorOAuth({
   },
 });
 
+void app.whenReady().then(async () => {
+  const { resolveCodexRequestAuth } = await import("./live-voice/auth-resolver");
+  const adapter = await (await import("./vivipi")).desktop();
+  adapter.setControlAccounts(vendorOAuth, resolveCodexRequestAuth);
+})
+  .catch(() => logger.app("provider", "warn", "Desktop account adapter unavailable"));
+
 let sessionLaunchRuntime: ReturnType<typeof createSessionLaunchRuntime> | null = null;
 const pluginServices = createPluginServices({
   dataDir,

@@ -44,3 +44,20 @@ test('inference rejects unlisted endpoints, unknown targets and removal during a
     assert.equal(await inference(req,{}, {},request,()=>true,()=>false,s=>s),expected);
   }
 });
+
+test('account vision choices resolve auth only on use and stop when disabled',async()=>{
+  const p={id:'a',name:'Account',enabled:true,hasOauth:true,models:[]};
+  let calls=0;
+  const host={call:async()=>({providers:[p]})};
+  const accounts={
+    listModels:async()=>[true,false].map(supportsImages=>({modelId:String(supportsImages),apiStyle:'responses',baseUrl:'https://example.org/v1',supportsImages})),
+    resolveAuth:async()=>{calls++;return {apiKey:'test'}}
+  };
+  const {runtime}=await miniProviders(host,accounts);
+  assert.equal(runtime.length,1);
+  assert.equal(calls,0);
+  assert.equal((await miniProviders(host,accounts,runtime[0].id)).runtime[0].token,'test');
+  p.enabled=false;
+  assert.deepEqual((await miniProviders(host,accounts,runtime[0].id)).runtime,[]);
+  assert.equal(calls,1);
+});

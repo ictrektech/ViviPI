@@ -16,7 +16,8 @@ test('scheduler retains host identity and only accepts chat vision models', () =
   const vision = { id: 'vision', name: 'Vision', api: 'openai-chat-completions', vision: true };
   const models = [vision, { ...vision, vision: false }, { ...vision, api: 'openai-responses' }];
   const result = schedulerModels({ data: [{ id: 'a', models }, { id: 'b', models }] }, bridge);
-  assert.deepEqual(result.map(m => m.url), ['a','b'].map(id => bridge.origin + '/_vivicode/scheduler/' + id + '/v1'));
+  assert.deepEqual(result.filter(m=>m.api===vision.api).map(m => m.url), ['a','b'].map(id => bridge.origin + '/_vivicode/scheduler/' + id + '/v1'));
+  assert.equal(result.filter(m=>m.api==='openai-responses').length,2);
   const url = bridge.origin + '/hosts/a/chat/v1';
   const chamber = { 'vivi-vos-a-chat': { settings: { baseURL: url }, models: {
     alias: { modelID: 'vision', capabilities: { input: ['image'] } } } } };

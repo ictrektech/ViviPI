@@ -63,7 +63,7 @@ export function schedulerModels(payload) {
     const id = row.qualified ?? row.id;
     if (!api || typeof id !== 'string' || !id) return [];
     const reasoningLevel = schedulerReasoning(row, api);
-    return [{ id, name: row.name ?? id, api, vision: capabilities.includes('vision'), ...(reasoningLevel ? { reasoningLevel } : {}) }];
+    return [{ id, name: row.name ?? id, api, vision: auto || capabilities.includes('vision'), ...(reasoningLevel ? { reasoningLevel } : {}) }];
   });
 }
 

@@ -176,6 +176,7 @@ export type PluginOAuthBridge = {
 
 /** A model ID offered by a signed-in account and its required wire identity. */
 export type OAuthModelOption = {
+  supportsImages?: boolean;
   modelId: string;
   apiStyle: string;
   baseUrl: string;
@@ -768,6 +769,7 @@ export class VendorOAuth {
   private optionFor(model: Model<Api>): OAuthModelOption {
     return {
       modelId: model.id,
+      supportsImages: model.input.includes("image"),
       apiStyle: apiStyleForWireApi(model.api),
       baseUrl: model.baseUrl,
     };
