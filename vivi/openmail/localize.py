@@ -29,6 +29,18 @@ def install(root):
             t=re.sub(r'(?<![:\w-])(aria-label|label|description|placeholder|title|text)="([^"\n]+)"',attribute,t)
             t=re.sub(r'>(\s*)([A-Z][^<>\n{}]*?)(\s*)<',lambda m:'>'+m[1]+"{{ viviLabel('"+m[2]+"') }}"+m[3]+'<' if m[2] in vocab else m[0],t)
             s=head+sep+t
+        if file.name=='index.vue' and file.parent.parent.name=='mail':
+            section=file.parent.name
+            if section=='sidebar':
+                s=s.replace("label: folder.name,", "label: viviFolder(folder),")
+            elif section=='list-panel':
+                s=s.replace("folder?.name ?? viviLabel('Inbox')", "viviFolder(folder, 'Inbox')")
+            elif section=='search-bar':
+                s=s.replace("`Search ${folder?.name ?? 'mail'}`", "(viviLanguage === 'zh-CN' ? '搜索' + (folder ? viviFolder(folder) : '邮件') : `Search ${folder?.name ?? 'mail'}`)")
+            elif section=='list':
+                s=s.replace("`${folder.value?.name ?? 'This folder'} is empty`", "(viviLanguage.value === 'zh-CN' ? viviFolder(folder.value) + '暂无邮件' : `${folder.value?.name ?? 'This folder'} is empty`)")
+                s=s.replace("'New mail shows up here on its own.'", "viviLabel('New mail shows up here on its own.')")
+                s=s.replace("description: `Nothing in ", "description: viviLanguage.value === 'zh-CN' ? viviFolder(folder.value) + '中没有符合条件的邮件' : `Nothing in ")
         if file.name=='useBrand.ts':
             s=s.replace('loginTitle: pick(\'loginTitle\') || (locked ?', "loginTitle: pick('loginTitle') || viviLabel(locked ?").replace("loginSubtitle: pick('loginSubtitle') || (locked","loginSubtitle: pick('loginSubtitle') || viviLabel(locked")
         if file.name=='app.vue':
@@ -43,6 +55,11 @@ export const viviBase = new URL(document.baseURI).pathname.match(/^\/app\/[^/]+\
 export const viviLanguage = ref('en')
 export function viviLabel(key:string) {
   return viviLanguage.value === 'zh-CN' ? labels[key] ?? key : key
+}
+// Never localize user-created folders, even when their names match UI text.
+export function viviFolder(folder?: {name:string, role?:string|null}|null, fallback='This folder') {
+  if (!folder) return viviLabel(fallback)
+  return folder.role ? viviLabel(folder.name === 'INBOX' && viviLanguage.value === 'zh-CN' ? 'Inbox' : folder.name) : folder.name
 }
 if (import.meta.client) {
   const update = (locale:string) => {

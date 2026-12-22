@@ -306,3 +306,8 @@ Couldn’t open this message|无法打开这封邮件
 Couldn’t move the message|无法移动邮件
 Couldn’t update the message|无法更新邮件
 Couldn’t delete the message|无法删除邮件
+Pick a message from the list, or use j and k to move through it.|从列表中选择邮件，或按 j 和 k 切换。
+New mail shows up here on its own.|新邮件会自动显示在这里。
+Press S on a message to flag it for later.|选中邮件后按 S 键添加标记。
+Ask about any message, then press Enter|输入关于邮件的问题，按回车键提问
+This folder|此文件夹
