@@ -11,10 +11,10 @@ function convert(body, model, api) {
   const system = [], messages = [];
   for (const m of body.messages) {
     if (m.role === 'system' || m.role === 'developer') {
-      system.push(typeof m.content === 'string' ? m.content : m.content.map(c=>c.text).join('\n'));
+      system.push(!Array.isArray(m.content) ? m.content : m.content.map(c=>c.text).join('\n'));
       continue;
     }
-    const content = typeof m.content === 'string' ? m.content : m.content.map(c => {
+    const content = !Array.isArray(m.content) ? m.content : m.content.map(c => {
       if (c.type === 'text') return {type:anthropic ? 'text' : m.role === 'assistant' ? 'output_text' : 'input_text', text:c.text};
       const url = c.image_url.url;
       if (!anthropic) return {type:'input_image', image_url:url};
