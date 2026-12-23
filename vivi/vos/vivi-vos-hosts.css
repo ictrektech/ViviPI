@@ -120,3 +120,8 @@ input::placeholder{color:var(--muted);opacity:1}
 .host-toggle .host{padding:0;border:0}
 
 #access:not([open])>:not(summary){display:none}
+
+.nearby { margin: 16px 0; font-size: 13px; }
+.nearby > div { margin-top: 8px; overflow-wrap: anywhere; }
+.nearby > div > div { display: flex; align-items: center; justify-content: space-between; padding: 7px 0; gap: 12px; border-bottom: 1px solid #8883; }
+.nearby button { margin-inline-start: 12px; padding: 4px 10px; font-size: inherit; white-space: nowrap; }

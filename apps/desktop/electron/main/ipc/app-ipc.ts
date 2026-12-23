@@ -101,6 +101,11 @@ export function registerAppIpc({
     integration.setLocale(locale);
     if (page === "locale") return;
     if (page === "update") return integration.checkUpdates(locale);
+    if (page === "vos-sidebar") {
+      const owner = BrowserWindow.fromWebContents(event.sender);
+      if (!owner || owner.webContents !== event.sender) throw new Error("Local desktop required");
+      return integration.vosSidebar(owner, command, locale);
+    }
     if (page === "vos") return integration.showVosHosts();
     if (page === "mail") return integration.showOpenMail(locale, command);
     if (page === "mini") return integration.showMiniSkydive();

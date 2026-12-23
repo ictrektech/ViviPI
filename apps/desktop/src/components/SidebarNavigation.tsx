@@ -1,3 +1,4 @@
+import { VosSidebar } from './VosSidebar';
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { Mail } from "lucide-react";
 import { IPC, sidebarModuleVisible } from "@pi-desktop/shared";
@@ -129,6 +130,8 @@ export function SidebarPrimaryNav({
           <span className="sidebar-primary-label">{i18n.language.startsWith("zh") ? "邮箱" : "Mail"}</span>
         </button>
       )}
+      {window.piDesktop?.invoke && <VosSidebar locale={i18n.language}
+        call={input => invoke(IPC.invoke.viviSettings, "vos-sidebar", i18n.language, input)} />}
       {showPluginEntries && <SidebarPluginEntries mailOpen={mailOpen} onBeforeNavigate={onBeforeNavigate} />}
     </nav>
   );

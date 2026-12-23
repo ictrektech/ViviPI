@@ -16,6 +16,7 @@ interface Desktop {
   checkUpdates(locale: string): Promise<void>;
   setLocale(locale: string): void;
   showVosHosts(): Promise<void>;
+  vosSidebar(owner: Electron.BrowserWindow, input: unknown, locale: string): Promise<unknown>;
   showOpenMail(locale: string, task?: unknown): Promise<void>;
   showMiniSkydive(): Promise<void>;
   documents(): Promise<Array<{ record: UserSkillRecord; document: LoadedSkillDocument }>>;

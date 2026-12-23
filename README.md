@@ -972,3 +972,15 @@ In Settings → VOS hosts, search for a host, expand its apps or models, or use 
 Ask the agent to prepare a reimbursement email. After reviewing the report, confirm export with originals. The agent uses the latest verified ZIP (up to 16 MiB), drafts the subject and body and lists the enclosed files. In Mail, expand the workbook or receipt to check it. Download the original for unsupported formats. Changes require a new export. Configure the account in Mail, check the recipient and select and confirm the sender separately. Use contacts:search for recipients and settings:get for preferences. The current client has no provider address book or calendar API.
 
 For the openmail skill, pipe reimbursement.py mail --app ID --to finance@example.com --lang en --payload into its authenticated command. Omit --payload to inspect the summary. The draft:update argument accepts archive {name, base64} and returns a draftId. Pass that ID with revised text to retain the archive. A stale draft or unreadable ZIP returns invalid_draft or invalid_archive. Only draft:send after explicit approval can deliver the prepared draft.
+
+## VOS hosts in the desktop sidebar
+
+Expand **VOS hosts → Manage hosts**. On a network that allows LocalSend multicast (UDP 53317), choose **Add** beside the device you want. Verify the address and certificate, enter your VOS credentials and save. Configure SSH separately with your account and a password or private key if needed. Hosts you skip stay unconfigured. If multicast is blocked, enter the address manually.
+
+Select a saved host to open its VOS page beside the sidebar. Use **Back to chat** to return. After a LAN address change, the client checks the saved HTTPS certificate before reconnecting. If the certificate changes, verify the fingerprint with your administrator and update the host manually. These desktop controls do not change the public API.
+
+## 从桌面端侧边栏访问 VOS
+
+展开「VOS 主机」，进入「管理主机」。在允许 LocalSend 组播（UDP 53317）的局域网中，点击目标设备旁的「添加」，核对地址和证书，填写 VOS 登录信息后保存。需要 SSH 时可以另行指定账号和密码或私钥。未选中的设备不会添加。网络不支持组播时，可手动输入地址。
+
+点击已保存的主机即可在右侧打开 VOS 页面，点击「返回聊天」回到会话。局域网地址变化后，客户端会核对已保存的 HTTPS 证书再重连。若证书发生变化，请联系管理员核实指纹后手动更新主机。此功能仅适用于桌面端，公开 API 保持不变。

@@ -1,7 +1,8 @@
+import { lanMonitor } from './vivi-vos-lan.mjs';
 import { download, latest, newer, stageMacUpdate } from './vivi-vos-update.mjs';
 import { createRequire } from 'node:module';
 import { checkHttp, checkSsh, connectionOptions, sshSessions } from './vivi-vos-ports.mjs';
-import { app, BrowserWindow, clipboard, dialog, net, shell, ipcMain, safeStorage, session } from 'electron';
+import { app, BrowserWindow, WebContentsView, clipboard, dialog, net, shell, ipcMain, safeStorage, session } from 'electron';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -161,7 +162,7 @@ async function verifyHost(host) {
   });
   try {
     await vosRequest(probe.fetch.bind(probe), host.origin, '/ping', { expectJson: false });
-    return host.pin;
+    return host.pin || (host.lanDevice ? observed?.pin : undefined) || '';
   } catch (error) {
     if (!observed) throw error;
     if (host.pin && host.pin !== observed.pin) throw new Error('VOS_PIN_MISMATCH');
@@ -251,6 +252,129 @@ function openRemote(host, route) {
     });
 }
 
+
+const sidebarViews = new Map();
+const sidebarRequests = new WeakMap();
+const networkAllowed = () => true;
+const lan = lanMonitor({
+  load: loadHosts, commit: changeHosts, allowed: networkAllowed,
+  async onMove(host) {
+    contexts.delete(host.id);
+    ssh?.disconnect(host.id);
+    for (const [key, win] of instances) {
+      if (key.startsWith(host.id + ':') && !win.isDestroyed()) win.close();
+    }
+    await hostSession(host).closeAllConnections();
+    try { await platformToken(host); } catch { /* The next request can retry after startup. */ }
+    refreshSkills();
+    for (const pane of sidebarViews.values()) {
+      if (pane.id === host.id) pane.open(host);
+    }
+  },
+});
+let discoveryTimer;
+function monitorLan() {
+  if (discoveryTimer) return;
+  const refresh = () => {
+    void loadHosts().then(hosts => hosts.length && lan.scan()).catch(() => {});
+  };
+  refresh();
+  discoveryTimer = setInterval(refresh, 45000);
+  discoveryTimer.unref();
+}
+app.once('before-quit', () => clearInterval(discoveryTimer));
+
+// Only trusted desktop IPC handlers call this. The renderer never supplies a URL or session.
+export async function vosSidebar(owner, input, language) {
+  const {op, id, bounds, key} = input || {};
+  const previous = sidebarViews.get(owner);
+  if (op === 'close') {
+    if (sidebarRequests.get(owner) === key) sidebarRequests.delete(owner);
+    if (previous?.key === key) previous?.close();
+    return;
+  }
+  if (!networkAllowed()) throw new Error('Network access is disabled');
+  if (op === 'list') {
+    monitorLan();
+    return (await loadHosts()).map(host => ({
+      id:host.id, name:host.name, origin:host.origin, conflict:lan.conflicts.has(host.id),
+    }));
+  }
+  if (!['show','resize'].includes(op) || typeof key !== 'string' || !key ||
+      ![bounds?.x,bounds?.y,bounds?.width,bounds?.height].every(Number.isFinite)) throw new Error('Invalid panel');
+  const zoom = owner.webContents.getZoomFactor();
+  const size = owner.getContentBounds();
+  const x = Math.max(0, Math.round(bounds.x * zoom));
+  const y = Math.max(0, Math.round(bounds.y * zoom));
+  const rect = {x,y,width:Math.max(0,Math.min(size.width-x,Math.round(bounds.width*zoom))),
+    height:Math.max(0,Math.min(size.height-y,Math.round(bounds.height*zoom)))};
+  if (op === 'resize') {
+    if (previous?.key === key) previous.view.setBounds(rect);
+    return;
+  }
+  if (typeof id !== 'string') throw new Error('Invalid host');
+  sidebarRequests.set(owner, key);
+  const host = id ? (await loadHosts()).find(item => item.id === id) : null;
+  if (id && !host) throw new Error('Unknown host');
+  if (owner.isDestroyed() || sidebarRequests.get(owner) !== key) return;
+  previous?.close();
+
+  const locale = String(language || app.getLocale());
+  const view = new WebContentsView({webPreferences:{
+    contextIsolation:true, sandbox:true, nodeIntegration:false,
+    ...(host ? { session:hostSession(host) } : {
+      preload:path.join(projectDir(),'vivi-vos-hosts-preload.cjs'),
+      additionalArguments:[locale.startsWith('zh') ? '--vivi-language=zh' : '--vivi-language=en'],
+    }),
+  }});
+  const wc = view.webContents;
+  const parent = owner.webContents;
+  let origin;
+  function close() {
+    if (sidebarViews.get(owner)?.view !== view) return;
+    sidebarViews.delete(owner);
+    owner.off('closed',close);
+    parent.off('did-start-navigation',navigate);
+    parent.off('render-process-gone',close);
+    if (!owner.isDestroyed()) owner.contentView.removeChildView(view);
+    if (manager?.webContents === wc) { manager = undefined; selectedKey = undefined; }
+    if (!wc.isDestroyed()) wc.close();
+  }
+  function navigate(event) {
+    if (event.isMainFrame && !event.isSameDocument) close();
+  }
+  function open(target) {
+    origin = target.origin;
+    void wc.loadURL(origin + '/').catch(() => {
+      if (!wc.isDestroyed() && origin === target.origin && !owner.isDestroyed()) {
+        void dialog.showMessageBox(owner, {type:'warning', message:locale.startsWith('zh')
+          ? '无法打开 VOS，请检查网络连接和主机证书。' : 'Cannot open VOS. Check the network and host certificate.'});
+      }
+    });
+  }
+  sidebarViews.set(owner,{id,key,view,close,open});
+  owner.once('closed',close);
+  parent.on('did-start-navigation',navigate);
+  parent.once('render-process-gone',close);
+  wc.once('destroyed',close);
+  wc.setWindowOpenHandler(() => ({action:'deny'}));
+  const guard = (event, url) => {
+    try {
+      const next = new URL(url);
+      if (!origin || next.origin !== origin || next.username || next.password) event.preventDefault();
+    } catch { event.preventDefault(); }
+  };
+  wc.on('will-navigate',guard);
+  wc.on('will-redirect',guard);
+  owner.contentView.addChildView(view);
+  view.setBounds(rect);
+  if (host) open(host);
+  else {
+    manager = { webContents: wc, owner }; selectedKey = undefined;
+    await wc.loadFile(managerPath());
+  }
+}
+
 ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
   if (!manager || event.sender !== manager.webContents || !event.senderFrame ||
       event.senderFrame !== event.sender.mainFrame || event.senderFrame.url !== pathToFileURL(managerPath()).href) {
@@ -262,6 +386,15 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
     if (!file || manager?.webContents !== event.sender) return null;
     selectedKey = { id: randomUUID(), file };
     return { id: selectedKey.id, name: path.basename(file) };
+  }
+  if (command === 'discover') {
+    const found = await lan.scan();
+    const saved = await loadHosts();
+    return found.flatMap(item => {
+      const known = saved.filter(host => host.lanDevice === item.device || new URL(host.origin).hostname === item.address);
+      const conflict = known.some(host => lan.conflicts.has(host.id));
+      return known.length && !conflict ? [] : [{ ...item, conflict }];
+    });
   }
   if (command === 'list') return publicHosts(hosts);
   if (command === 'save') {
@@ -280,6 +413,7 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
       const existing = items.find((host) => host.origin === origin && host.username === username);
       previous = existing;
       updated = {
+        lanDevice: lan.deviceAt(origin) || (existing?.origin === origin ? existing.lanDevice : undefined),
         ...connectionOptions({ ...existing, ...data }),
         id: existing?.id || randomUUID(), name, origin, username, pin: pin || existing?.pin || '',
         password: password ? safeStorage.encryptString(password).toString('base64') : existing?.password,
@@ -309,6 +443,7 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
       await old.clearStorageData();
     }
     ssh.disconnect(updated.id);
+    lan.conflicts.delete(updated.id);
     contexts.delete(updated.id);
     if (fresh) contexts.set(updated.id, fresh);
     hostSession(updated);
