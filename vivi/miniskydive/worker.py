@@ -60,7 +60,11 @@ def capture_error():
             "Task stopped: screen capture failed. Check screen access and the connected display.")
 
 
+windows_tasks = None
+
+
 async def run():
+    global windows_tasks
     message = json.loads(sys.stdin.buffer.readline())
     from connection import external_console
     endpoint = message["config"].get("websocket")
@@ -69,15 +73,30 @@ async def run():
     if engine not in ("freefall", "miniskydive") or (endpoint and engine != "miniskydive"):
         raise ValueError("Invalid engine")
     set_locale(config.get("locale") or ("zh" if config.get("zh") else "en"))
+    native = config.get("interface") == "native" and not endpoint
+    if native and engine == "freefall":
+        from native_service import serve_freefall
+        return await serve_freefall(configure(config), message["nonce"])
     if endpoint:
         cfg = AppConfig()
         cfg.agent.dry_run = False
         service = external_console(endpoint)
     else:
         cfg = configure(message["config"])
-        if engine == "freefall":
+        if native:
+            pass  # Original client provides frames, audio and the input executor.
+        elif engine == "freefall":
             from freefall_engine import install
-            install(cfg, lambda: locale)
+            if sys.platform == "win32" and config.get("controlMode") in ("background", "guide", "dry-run"):
+                from native_service import WindowsTasks, serve_freefall
+                ready = asyncio.get_running_loop().create_future()
+                brain = asyncio.create_task(serve_freefall(cfg, message["nonce"], ready))
+                await asyncio.wait([ready, brain], return_when=asyncio.FIRST_COMPLETED)
+                if brain.done():
+                    await brain
+                    raise RuntimeError("Brain stopped")
+                windows_tasks = WindowsTasks(ready.result())
+            install(cfg, lambda: locale, windows_tasks)
         else:
             from skydive_agent.agent import runtime
             from skydive_agent.api import skydive_session
@@ -112,7 +131,7 @@ async def run():
     if (ws?.readyState === 1) ws.send(JSON.stringify({type:"live.stop", data:{}}));
     micBtn""")
     server.CONSOLE_HTML = server.CONSOLE_HTML.replace('modes: ["drive", "dry-run"]', 'modes: ["drive"]')
-    if not endpoint and engine == "miniskydive":
+    if not endpoint and not native and engine == "miniskydive":
         class DesktopSession(server.SkydiveAppSession):
             def _provide_latest_frame(self, seq):
                 # The embedded console never streams native frames. Do not use
@@ -141,6 +160,9 @@ async def run():
             server.CONSOLE_HTML = server.CONSOLE_HTML.replace(old, new)
     routes = {"/console", "/v1/device", "/v1/device/screenshot.jpg", "/v1/session"}
 
+    if native:
+        routes = {"/v1/device", "/v1/config", "/v1/session", "/health"}
+
     async def private(scope, receive, send):
         if scope["type"] != "lifespan":
             headers = dict(scope["headers"])
@@ -152,6 +174,23 @@ async def run():
                     await send({"type": "http.response.start", "status": 403, "headers": []})
                     await send({"type": "http.response.body", "body": b""})
                 return
+        if native and scope.get("path") == "/v1/config" and scope.get("method") == "POST":
+            # Model endpoints and keys are bound to the consent shown by Vivi.
+            body = bytearray()
+            while True:
+                event = await receive()
+                if event["type"] == "http.disconnect":
+                    return
+                body.extend(event.get("body", b""))
+                if not event.get("more_body"):
+                    break
+            data = json.loads(body)
+            safe = {k: data[k] for k in ("virtual_cursor", "agent", "capture", "watch_max_edge", "jpeg_quality") if k in data}
+
+            async def filtered():
+                return {"type": "http.request", "body": json.dumps(safe).encode(), "more_body": False}
+
+            return await service(scope, filtered, send)
         await service(scope, receive, send)
 
     with socket.socket() as sock:
@@ -169,12 +208,20 @@ async def run():
 
 def watch_parent():
     for line in sys.stdin.buffer:
-        set_locale(json.loads(line).get("locale"))
+        data = json.loads(line)
+        if "id" in data and windows_tasks:
+            windows_tasks.receive(data)
+        else:
+            set_locale(data.get("locale"))
     os._exit(0)
 
 
 if __name__ == "__main__":
-    if "--verify-freefall" in sys.argv:
+    if "--native-mini" in sys.argv and sys.platform == "win32":
+        import miniskydive_win
+        sys.argv = [sys.argv[0], "--url", os.environ["VIVI_ENDPOINT"]]
+        miniskydive_win.main()
+    elif "--verify-freefall" in sys.argv:
         from verify_brain import verify
         asyncio.run(verify())
     elif "--permissions" in sys.argv and sys.platform == "darwin":

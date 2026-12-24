@@ -3,7 +3,16 @@
   const get = id => document.getElementById(id);
   const controls = document.querySelector('.controls');
   const title = document.querySelector('.brand span');
-  title.textContent = '⠿  ' + window.barInfo.name;
+  title.textContent = window.barInfo.name;
+  title.className = 'engine';
+  document.body.dataset.engine = window.barInfo.name;
+  const composer = document.querySelector('footer');
+  const mic = get('micBtn'), stop = get('stopBtn');
+  composer.prepend(mic);
+  composer.append(stop);
+  const mark = document.createElement('i');
+  mark.className = 'grip';
+  title.before(mark);
   const mode = document.createElement('span');
   mode.id = 'mode';
   mode.className = 'live';
@@ -53,10 +62,15 @@
     path.setAttribute('d',paths[button.id]);
     icon.append(path);
     button.replaceChildren(icon);
+    if (button.id === 'stopBtn') button.append(document.createElement('span'));
     if (button.id === 'micBtn') {
+      const wave = document.createElement('span');
+      wave.className = 'wave';
+      for (let i=0;i<5;i++) wave.append(document.createElement('i'));
+      button.append(wave);
       // The runtime replaces the microphone label when listening changes.
       new MutationObserver(() => {
-        if (!button.contains(icon)) button.replaceChildren(icon);
+        if (!button.contains(icon)) button.replaceChildren(icon,wave);
         button.setAttribute('aria-pressed',String(button.classList.contains('mic-on')));
       }).observe(button,{childList:true,attributes:true,attributeFilter:['class']});
     }
@@ -64,7 +78,11 @@
   const translate = () => {
     const lang = document.documentElement.lang;
     const zh = lang.startsWith('zh');
-    mode.textContent = zh ? '实控' : 'Live';
+    const modes = {drive:['实控','Live'],guide:['引导','Guide'],background:['后台','Background'],'dry-run':['演练','Dry run']};
+    mode.textContent = (modes[window.barInfo.mode] || modes.drive)[zh ? 0 : 1];
+    stop.querySelector('span').textContent = zh ? '停止' : 'Stop';
+    get('sendBtn').title = zh ? '发送指令' : 'Send command';
+    get('sendBtn').setAttribute('aria-label',get('sendBtn').title);
     for (const [button,cn,en] of labels) {
       button.title = window.controlText(lang,en,zh ? cn : en);
       button.setAttribute('aria-label',button.title);
@@ -72,6 +90,16 @@
   };
   translate();
   new MutationObserver(translate).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  const reflectMic = () => {
+    const active = mic.classList.contains('mic-on');
+    const zh = document.documentElement.lang.startsWith('zh');
+    mic.title = active ? (zh?'正在收听，点击静音':'Listening, click to mute') : (zh?'开始语音输入':'Start voice input');
+    mic.setAttribute('aria-label',mic.title);
+    mic.setAttribute('aria-pressed', String(active));
+  };
+  reflectMic();
+  new MutationObserver(reflectMic).observe(mic,{attributes:true,attributeFilter:['class']});
+  new MutationObserver(reflectMic).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   listen(data => { if (data.reset) choose('off'); });
   const resume = () => { choose('off'); send('blur'); };
   get('sendBtn').addEventListener('click',resume,true);

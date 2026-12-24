@@ -1,3 +1,4 @@
+import { taskRunner } from './windows-task.mjs';
 import { visionSession } from './vision.mjs';
 import { settingsPane } from './pane.mjs';
 import { explainPermission, preflight, workerAccess } from './permissions.mjs';
@@ -18,7 +19,8 @@ const file = join(directory, 'settings.bin');
 const mac = process.platform === 'darwin';
 const exe = join(base, 'runtime', 'MiniSkydive', mac ? 'MiniSkydive' : 'MiniSkydive.exe');
 const panels = new Map();
-let consoleWindow, worker, pending;
+let consoleWindow, worker, pending, companion, emergency;
+
 export const ownsMini = win => Boolean(win && (isLayer(win) || win === consoleWindow));
 
 export function attachMini(wc, bridge, codeDir, blocked = () => false, providers) {
@@ -51,6 +53,10 @@ export function showMini(bridge, codeDir, locale, providers) {
 }
 
 function stop() {
+  if (emergency) globalShortcut.unregister('Control+Shift+F12');
+  emergency = false;
+  companion?.kill();
+  companion = undefined;
   consoleWindow?.destroy();
   worker?.kill();
   worker = undefined;
@@ -61,7 +67,9 @@ async function launch(config, session) {
   delete config.modelProfiles;
   setConsoleLanguage(config.locale || (config.zh ? 'zh' : 'en'));
   const local = !config.websocket && ['auto',mac ? 'macos':'windows'].includes(config.agent.device_target);
-  config.floating = local;
+  const native = local && config.interface !== 'vivi' && (mac || config.engine !== 'freefall');
+  config.interface = native ? 'native' : 'vivi';
+  config.floating = local && !native;
   const nonce = randomUUID();
 
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
@@ -71,20 +79,35 @@ async function launch(config, session) {
   child.stdin.on('error', () => child.kill());
   child.once('exit', () => {
     session?.close();
-    if (worker === child) { worker = undefined; consoleWindow?.destroy(); }
+    if (worker === child) stop();
   });
+  const runTask = !mac && config.engine === 'freefall' && ['background','guide','dry-run'].includes(config.controlMode)
+    ? taskRunner(child,config,env,nonce) : undefined;
   const port = await new Promise((resolve, reject) => {
     const timer = setTimeout(() => { child.kill(); reject(new Error('timeout')); }, 60000);
     const fail = () => { clearTimeout(timer); reject(new Error('startup')); };
     child.once('error', fail);
     child.once('exit', fail);
     createInterface({ input: child.stdout }).on('line', line => {
+      if (worker === child) runTask?.(line);
       if (/^READY [0-9]+$/.test(line)) { clearTimeout(timer); resolve(line.slice(6)); }
     });
     child.stdin.write(JSON.stringify({ nonce, config }) + '\n');
   });
   if (worker !== child) return;
   const host = '127.0.0.1:' + port;
+  if (native) {
+    const name = config.engine === 'freefall' ? 'Freefall' : 'MiniSkydive';
+    const endpoint = 'ws://' + host + '/v1/session';
+    const environment = { ...env, VIVI_ENDPOINT: endpoint, VIVI_SESSION: nonce };
+    emergency = globalShortcut.register('Control+Shift+F12', stop);
+    const binary = mac ? join(base,'runtime',name + '.app','Contents','MacOS',name) : exe;
+    const ui = spawn(binary, mac ? [] : ['--native-mini'], { cwd:directory, env:environment, windowsHide:true, stdio:'ignore' });
+    companion = ui;
+    ui.once('exit', () => { if (companion === ui) stop(); });
+    await new Promise((resolve,reject) => { ui.once('spawn',resolve); ui.once('error',reject); });
+    return;
+  }
   const win = new BrowserWindow({ width: 860, height: 670, title: config.engine === 'freefall' ? 'Freefall' : 'MiniSkydive',
     ...(local && floatingOptions()),
     webPreferences: { sandbox: true, contextIsolation: true, ...(local && {preload: join(base,'bar.cjs')}), partition: 'mini-' + randomUUID() } });
@@ -146,7 +169,7 @@ ipcMain.handle('vivi:mini', async (event, action, input) => {
     const actual = mac && input?.probe ? await workerAccess(exe) : {};
     return {
       input:actual.input,
-      running: Boolean(consoleWindow),
+      running: Boolean(consoleWindow || companion),
       screen: !mac || (actual.screen !== false && systemPreferences.getMediaAccessStatus('screen') === 'granted'),
       access: !mac || (actual.access !== false && systemPreferences.isTrustedAccessibilityClient(false)),
       mic: systemPreferences.getMediaAccessStatus('microphone'),
@@ -181,6 +204,14 @@ ipcMain.handle('vivi:mini', async (event, action, input) => {
   if (consoleWindow) { consoleWindow.show(); return true; }
   if (pending || worker) throw new Error('Busy');
   const freefall = input.engine === 'freefall';
+  const windowsTask = freefall && !mac && ['guide','background','dry-run'].includes(input.controlMode);
+  if (freefall && !mac) {
+    input.interface = 'vivi';
+    input.privateApp = (input.privateApp || '').trim();
+    if (windowsTask && ![30,60,120,300].includes(Number(input.timeLimit || 30))) throw new Error('Time limit');
+    if (windowsTask && (!/^[\p{L}\p{N} _.-]{0,100}$/u.test(input.privateApp) ||
+        (input.controlMode === 'background' && !input.privateApp))) throw new Error('Invalid target');
+  }
   if (freefall) {
     input.websocket = '';
     input.agent.device_target = 'auto';
@@ -231,18 +262,25 @@ ipcMain.handle('vivi:mini', async (event, action, input) => {
     const result = await dialog.showMessageBox({ type: 'warning', title: engine,
       message: zh ? `允许 ${engine} 读取屏幕并执行任务？` : `Allow ${engine} to read the screen and run tasks?`,
       detail: [vision?.label || url.origin + ' · ' + input.llm.model, speech?.label || input.asr.mode,
+        windowsTask ? [input.controlMode,input.privateApp || (zh ? '整个主屏幕' : 'Primary display'),zh ? '每次任务开始前确认共享。' : 'Confirm sharing for each task.'].join(' · ') :
         zh ? '实控模式 · 将实际操作设备。按 Esc 中断任务。' : 'Live control · Actions affect your device. Press Esc to interrupt.',
         input.agent.allow_slow_bash ? 'Shell enabled' : '', input.llm.fallback_base_url].filter(Boolean).join('\n'),
       buttons: zh ? ['取消','启动'] : ['Cancel','Start'], defaultId: 0, cancelId: 0 });
     if (!result.response || event.sender.isDestroyed()) return false;
-    const missing = await preflight(input,exe);
+    const missing = input.interface === 'vivi' || !['auto',mac?'macos':'windows'].includes(input.agent.device_target) ? await preflight(input,exe) : false;
     if (missing) return missing;
     if (event.sender.isDestroyed()) return false;
     if (input.llm.fallback_base_url && !input.fallback && input.token &&
         new URL(input.llm.fallback_base_url).origin !== url.origin) throw new Error('Separate fallback key required');
     if (owner.blocked()) throw new Error('enterprise_mode');
     let session;
-    if (vision?.runtime || (vision?.api && vision.api !== 'openai-chat-completions')) {
+    if (freefall && (windowsTask || input.interface !== 'vivi')) {
+      const row = { api:'openai-chat-completions', ...(vision || { id:'manual', model:input.llm.model, url:input.llm.base_url, token:input.token }) };
+      row.api ||= 'openai-chat-completions';
+      session = await visionSession(row, async () => row.runtime ? (await owner.providers(row.id)).find(r => r.id === row.id) : row, owner.blocked);
+      input.llm.base_url = session.url;
+      input.token = session.token;
+    } else if (vision?.runtime || (vision?.api && vision.api !== 'openai-chat-completions')) {
       const resolve = async () => {
         if (!vision.runtime) return vision;
         const rows = await owner.providers(vision.id);

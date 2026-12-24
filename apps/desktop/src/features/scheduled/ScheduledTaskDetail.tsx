@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke } from "../../lib/api";
-import { IPC, type ScheduledTask, type ScheduledTaskRun } from "@pi-desktop/shared";
+import { IPC, type ScheduledTask, type ScheduledTaskRun, type SessionSummary } from "@pi-desktop/shared";
 import { Badge, Button, cx } from "../../components/ui";
 import { IconChevronDown, IconExternal } from "../../components/icons";
 import { PERMISSION_MODE_I18N_KEYS } from "../../lib/permission-mode-labels";
@@ -14,6 +14,7 @@ import {
 } from "./scheduled-format";
 import { resolveSelectedRun, runDurationMs } from "./scheduled-runs";
 import { cadenceHasClock, cadenceLabel, RUN_STATUS_I18N_KEYS } from "./scheduled-labels";
+import { resolveTargetSessionDisplay } from "./scheduled-target-session";
 import { ScheduledRunHistory } from "./ScheduledRunHistory";
 import { ScheduledRunTranscript } from "./ScheduledRunTranscript";
 
@@ -49,6 +50,8 @@ export function ScheduledTaskDetail({
   onToggleEnabled,
   onDelete,
   providerName,
+  sessions = [],
+  sessionsLoaded = true,
 }: {
   task: ScheduledTask;
   runs: ScheduledTaskRun[];
@@ -68,6 +71,8 @@ export function ScheduledTaskDetail({
   onDelete: () => void;
   /** Display name of the task's provider; the stored id is a UUID. */
   providerName?: string | null;
+  sessions?: readonly SessionSummary[];
+  sessionsLoaded?: boolean;
 }) {
   const { t } = useTranslation();
   const [instructionOpen, setInstructionOpen] = useState(false);
@@ -79,6 +84,31 @@ export function ScheduledTaskDetail({
   const selectedDuration = runDurationMs(selectedRun);
   const selectedSessionId = selectedRun?.sessionId ?? null;
   const project = task.workspacePath ? shortenPath(task.workspacePath) : "";
+  const targetSession =
+    task.sessionMode === "reuse"
+      ? resolveTargetSessionDisplay(task, sessions, sessionsLoaded)
+      : null;
+  const targetSessionLabel = (() => {
+    if (!targetSession) return null;
+    switch (targetSession.kind) {
+      case "auto":
+        return t("scheduled.targetSessionAuto");
+      case "loading":
+        return t("common.loading");
+      case "matched":
+        return targetSession.title || t("scheduled.targetSessionUntitled");
+      case "wrongWorkspace":
+        return targetSession.title
+          ? `${targetSession.title} · ${t("scheduled.targetSessionWrongWorkspace")}`
+          : t("scheduled.targetSessionWrongWorkspace");
+      case "fallback":
+        return targetSession.title
+          ? `${targetSession.title} · ${t("scheduled.targetSessionMissing")}`
+          : t("scheduled.targetSessionMissing");
+      case "missing":
+        return t("scheduled.targetSessionMissing");
+    }
+  })();
   // The stored provider id is a UUID; the facts row shows the provider's name
   // beside the model, and falls back to the model alone when it is unknown.
   const model = task.modelId
@@ -159,6 +189,9 @@ export function ScheduledTaskDetail({
               : "scheduled.sessionModePerRun",
           )}
         </Fact>
+        {targetSessionLabel ? (
+          <Fact label={t("scheduled.targetSession")}>{targetSessionLabel}</Fact>
+        ) : null}
       </dl>
 
       <section className="scheduled-card" aria-labelledby="scheduled-instruction">

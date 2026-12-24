@@ -76,3 +76,49 @@ async def smoke(command, engine):
 
 for engine in ("miniskydive", "freefall"):
     asyncio.run(smoke(sys.argv[1:], engine))
+
+
+async def native(command, engine):
+    from freefall.server import owner_proof, OWNER_APP_ROLE, OWNER_BRAIN_ROLE
+    cfg = json.loads(subprocess.check_output([*command, "--schema"]).splitlines()[-1])
+    cfg["asr"]["mode"] = "mock"
+    cfg["llm"].update(base_url="http://127.0.0.1:1/v1", model="test")
+    cfg.update(engine=engine, interface="native", token="", fallback="", speech="")
+    nonce = secrets.token_hex()
+    with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as child:
+        try:
+            child.stdin.write(json.dumps(dict(config=cfg, nonce=nonce)).encode() + b"\n")
+            child.stdin.flush()
+            while line := child.stdout.readline():
+                if line.startswith(b"READY "):
+                    break
+            assert line, "No native worker"
+            host = "127.0.0.1:" + line.decode().split()[1]
+            if engine == "miniskydive":
+                for key in ("bad", nonce):
+                    req = Request("http://" + host + "/v1/config", headers={"X-Vivi-Session": key})
+                    try:
+                        with urlopen(req, timeout=4) as res:
+                            assert key == nonce and res.status == 200
+                    except HTTPError as error:
+                        assert key != nonce and error.code == 403
+            else:
+                for key in ("bad", nonce):
+                    salt = secrets.token_hex()
+                    data = dict(mode="dry-run", modes=["dry-run"], owner_nonce=salt,
+                                owner_proof=owner_proof(key, OWNER_APP_ROLE, salt))
+                    async with websockets.connect("ws://" + host + "/v1/session", proxy=None) as ws:
+                        await ws.send(json.dumps({"type": "session.create", "data": data}))
+                        try:
+                            response = json.loads(await asyncio.wait_for(ws.recv(), 8))
+                            assert key == nonce and response["type"] == "session.created", response["type"]
+                            assert response["data"]["owner_proof"] == owner_proof(key, OWNER_BRAIN_ROLE, salt)
+                        except websockets.ConnectionClosedError as error:
+                            assert key != nonce and error.rcvd.code == 1008
+            print(engine, "native session authentication verified")
+        finally:
+            child.kill()
+
+
+for engine in ("miniskydive", "freefall"):
+    asyncio.run(native(sys.argv[1:], engine))

@@ -138,7 +138,7 @@ async def plan(cfg, goal, language, live, fixture=None):
             capture.stop()
 
 
-def install(cfg, get_language):
+def install(cfg, get_language, windows_tasks=None):
     from skydive_agent.api import skydive_session
     dry = cfg.agent.dry_run
     cfg.agent.device_target = "windows" if sys.platform == "win32" else "macos"
@@ -154,7 +154,10 @@ def install(cfg, get_language):
             status, turns = "error", 0
             try:
                 await self._emit("task.started", goal=goal, source=source)
-                result, spoken = await plan(self.cfg, goal, language, not (dry or self.cfg.agent.dry_run))
+                if windows_tasks:
+                    result, spoken = await windows_tasks.run(goal)
+                else:
+                    result, spoken = await plan(self.cfg, goal, language, not (dry or self.cfg.agent.dry_run))
                 turns = result.turns
                 status = {"done": "completed", "asked": "completed", "max_turns": "max_steps"}.get(result.status, result.status)
                 if status == "error":

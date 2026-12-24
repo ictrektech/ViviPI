@@ -660,6 +660,14 @@ Under the `workspace` root, paths are relative to the project of the tool sessio
 that invoked the call, falling back to the visible workspace for a panel call,
 which has no tool session (ADR 0266).
 
+`glob` walks the current root without blocking the main process on directory
+and file metadata reads. It returns at most 500 matches. If the plugin
+unloads or its workspace changes during the scan, the host rejects the
+request rather than returning a partial or stale result.
+Its `fs.glob` audit entry also records `durationMs`, `directories`, `entries`,
+`skippedDirs`, and `truncated` alongside the pattern and match count, never
+matched file names.
+
 `list` returns one directory's entries, name-sorted, so a plugin can walk a tree
 lazily instead of pulling a whole-repo `glob` and reassembling it. It applies the
 same guards as `glob`, because a listing is a read: files outside the declared
@@ -851,6 +859,34 @@ session (D333 / D336). Calling this outside a tool execution fails with
 `INVALID_ARGUMENT`. Subagent rows are omitted. An in-flight call of the
 plugin's own tool is stripped from the tail. A compaction summary replaces
 pre-checkpoint history. Combined content is capped at 200k characters.
+
+### Session artifacts (local, selected session only)
+
+`pi.session.artifacts` is optional on older hosts. A process or docked view
+reads `session.getActive()` first. Every artifact operation requires
+`expectedSessionId`, an assertion about the selection, never a lookup key.
+Unknown fields, including `sessionId`, paths and destinations, are invalid.
+The host checks the plugin instance, current grants, project, host generation
+and selection revision across asynchronous boundaries, including A → B → A.
+After a selection change, discard the list, version IDs and preview together.
+
+- `list({expectedSessionId, recentTurns?, limit?, beforeRevision?})` requires
+  `session.artifacts.read`. See the [Host page and version fields](../03-runtime/06-host-rpc-protocol.md#session-artifacts-local-host-only).
+  Native and declared paths are absolute; command outputs are relative to
+  their execution directory. Paths are display data, not read capabilities.
+- `reveal({expectedSessionId, versionId})` uses the same grant. The host
+  resolves the original and reveals it without opening or returning its path.
+- `preview({expectedSessionId, versionId})` additionally requires
+  `session.artifacts.preview`. Returns `{base64}` or `{unavailable}`. Never
+  treat an untrusted snapshot as executable HTML or as current disk contents.
+- `saveAs({expectedSessionId, versionId})` requires both grants. The system
+  dialog proposes the stored basename. A cancelled dialog returns `{saved:false}`;
+  otherwise the host creates a new copy from verified bytes, never replacing
+  an existing file. An unavailable snapshot, `exists` or `saveFailed` is explicit.
+- `session:artifactsChanged` carries only `{sessionId, revision}` after commit,
+  including background settlement. It requires the read grant, the current
+  session and project scope. It reaches processes and docked views, not detached
+  panels. Requery on activation or turn completion too: empty rounds matter.
 
 ### Active session directory (workspace `fs.read`)
 
@@ -1582,6 +1618,20 @@ open an existing durable session. Plugin-originated `session/create` and
 `agent/prompt` calls refresh session state without changing the active
 renderer session; `session/open` is explicit navigation.
 
+To bring the main window forward, begin the panel/widget/view bridge call or
+renderer slot `plugin.call` directly from trusted UI input. In the plugin's
+`onPanelInvoke` or `onRendererCall` handler, start `pi.desktop.invoke` before
+yielding to asynchronous work. You can await the navigation itself; an open
+started later from a timer, I/O callback, or promise continuation instead
+navigates in the background, even if the original handler is still pending.
+When the target resolves successfully, the host restores, shows, and focuses
+the main window (waiting for the renderer as needed) before delivering one
+selection event. MCP, agent tools, and unrelated operations remain
+focus-neutral. Invalid IDs, permission refusals, and failed opens do not
+select a session or activate the window. A plugin can feature-detect this
+with `(await pi.app.getCapabilities?.())?.sessionOpenActivatesWindow === true`;
+the resolved `pi.desktop.invoke` promise is the UI receipt.
+
 The catalog also includes the read `agent/pendingInteractive({ sessionId })`
 (`sessionId` is required), which returns `{ asks, permissions }`: the session's
 pending ask-tool and tool permission requests, the same payload the renderer
@@ -2037,7 +2087,11 @@ A docked view may also be given one subject to show. The `location` a work-panel
 tab already carries is delivered to any contributed view — not only
 `pi.browser`, whose address bar keeps its own navigation channel: on creation it
 travels as the view entry URL's `piViewOpen` query parameter, and once the
-document has finished loading it arrives as the `view:open` event. A location
+document has finished loading it arrives as the `view:open` event. If the page
+has not installed its first `view:open` subscription yet, preload retains the
+latest request for both ordinary and standby pages. It delivers that request
+in a microtask after subscription, allowing the plugin to consume its older
+initial URL first; unsubscribing before delivery cancels that callback. A location
 that reaches the host before the first load restarts the load instead, and a
 view that is already loaded is never navigated, so unsaved work inside a plugin
 is not discarded. Explicit opens carry an optional request identity: distinct
@@ -2065,6 +2119,8 @@ which handles these built-in channels before falling back to `onPanelInvoke`:
 | `net.fetch` | `net.fetch` |
 | `net.getCapabilities` | None |
 | `session.getActive` | None |
+| `session.artifacts.list`, `session.artifacts.reveal` | `session.artifacts.read` |
+| `session.artifacts.preview`, `session.artifacts.saveAs` | `session.artifacts.read` and `session.artifacts.preview` |
 | `ui.revealView` | `ui.view` |
 
 `plugin.setSettings`, `fs.remove`, and arbitrary Electron IPC are not exposed. A

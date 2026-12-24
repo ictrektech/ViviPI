@@ -81,7 +81,10 @@ def sign_bundle(app, identity, keychain):
                 run(*command, item)
         if folder == app or folder.suffix in (".app", ".framework", ".xpc", ".appex"):
             plist = "entitlements.mac.plist"
-            run(*command, "--entitlements", entitlements / plist, folder)
+            profile = entitlements / plist
+            if folder.name in ("MiniSkydive.app", "Freefall.app"):
+                profile = ROOT / "vivi/miniskydive" / (folder.stem + ".entitlements")
+            run(*command, "--entitlements", profile, folder)
     run("codesign", "--verify", "--deep", "--strict", app)
 
 

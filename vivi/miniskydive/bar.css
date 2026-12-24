@@ -1,40 +1,62 @@
-html {background:transparent}
-body {overflow:hidden;background:#19191bf9;border:1px solid #ffffff29;border-radius:14px;color:#f3f6fa;padding:6px 10px;gap:4px}
-header {padding:0 2px;min-height:37px;gap:6px;border:0;background:none;-webkit-app-region:drag}
-.brand {gap:7px;font-size:13px;white-space:nowrap}
-.badge {padding:3px 6px;font-size:10px;max-width:99px;overflow:hidden}
-.controls {gap:4px;flex-wrap:nowrap;min-width:0;overflow-x:auto;scrollbar-width:none;-webkit-app-region:no-drag}
-.controls :is(label,select,#refreshDevBtn,#mini-draw) {display:none!important}
-.controls button {padding:4px 7px;border-radius:8px;min-width:28px;min-height:29px;white-space:nowrap;font:600 13px system-ui}
-#mode {color:#88ddcf;font-size:12px}
-#mode.live {color:#ffb36d}
-body:not(.preview) :is(.stage,.log) {display:none}
-body:not(.preview) main {display:block}
-body:not(.preview) .sidebar {background:none;display:block;border:none}
-body:not(.preview) footer {padding:0;background:none;border:0;display:flex;gap:7px}
-body:not(.preview) #promptInput {flex:1;min-width:0;background:#26262a;height:39px;padding:7px 12px}
-button:focus-visible,input:focus-visible {outline:2px solid #bfaaff;outline-offset:-2px}
-body.preview main {grid-template-columns:1fr minmax(220px,35%)}
-body.preview .stage {min-width:0}
-body.preview #screenImg {pointer-events:none}
-body header {height:37px;flex-shrink:0}
-body header .controls {flex-wrap:nowrap}
-body header :is(#micBtn,#stopBtn) {font-size:0;width:32px;flex-shrink:0}
-body header .brand .badge {max-width:110px;min-width:0}
-body header .brand {min-width:0}
-body header .brand #statusText {text-overflow:ellipsis;overflow:hidden}
-body header .controls {flex-shrink:0}
-@media(max-width:540px) {body header .badge {display:none}}
-body{--panel:#222226;--border:#39393f;--accent:#c4adff}
-body .brand .badge{background:transparent;border:0;color:#c3c3ce}
-body .controls button{display:grid;place-items:center;background:none;color:#e3e3eb;border:0;width:30px;height:30px;padding:0;transition:background-color .12s}
-body .controls button:hover{background:#ffffff18}
-body .controls button[aria-pressed=true],body .controls button.mic-on{color:#d3c1ff;background:#a486ff38}
-body .controls svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;fill:none}
-body #stopBtn{display:grid!important;color:#ff8286}
+html{background:transparent;color-scheme:light dark}
+body{
+  --fg:light-dark(#192631,#f4f7fb);--soft:light-dark(#536371,#b6c3cf);--line:light-dark(#1e38581a,#fff2);
+  --accent:light-dark(#5841b3,#c6b6ff);--on:light-dark(#fff,#1c192a);
+  --panel:light-dark(#f6f7fc,#1e2128);--border:var(--line);
+  --danger:light-dark(#b12839,#ff9eab);--danger-bg:light-dark(#ffe8eb,#4a252e);
+  color:var(--fg);overflow:hidden;padding:7px 11px 11px;gap:7px;
+  border-radius:23px;border:1px solid light-dark(#23324625,#ffffff38);
+  background:radial-gradient(ellipse 60% 160px at 0 0,color-mix(in srgb,var(--accent) 13%,transparent),transparent),color-mix(in srgb,var(--panel) 97%,transparent);
+  box-shadow:inset 0 1px 0 #ffffff26;font:14px/1.35 -apple-system,"Segoe UI Variable","Microsoft YaHei UI",system-ui;
+}
+body[data-engine=Freefall]{--accent:light-dark(#007568,#78e8d3);--on:light-dark(white,#102c29)}
+header{padding:0 1px 0 5px;min-height:36px;gap:6px;border:0;background:none;-webkit-app-region:drag}
+.brand{gap:9px;font-size:14px;white-space:nowrap;min-width:0}
+.grip{background:radial-gradient(circle,currentColor 1.1px,transparent 1.4px) 0 0/5px 5px;width:10px;height:15px;color:var(--soft);opacity:.7;flex-shrink:0}
+.engine{font-weight:650;letter-spacing:-.35px}
+#mode{color:var(--accent);background:color-mix(in srgb,var(--accent) 11%,transparent);font-size:11px;padding:3px 8px;border-radius:20px;font-weight:600}
+.brand .badge{padding:0;border:0;color:var(--soft);background:none;font-size:12px;font-weight:500;min-width:0}
+#statusText{overflow:hidden;text-overflow:ellipsis;text-transform:lowercase}
+#statusText:first-letter{text-transform:uppercase}
+.dot{width:6px;height:6px;background:var(--accent);flex-shrink:0}
+.controls{gap:3px;flex-wrap:nowrap;-webkit-app-region:no-drag;flex-shrink:0}
+.controls :is(label,select,#refreshDevBtn,#mini-draw){display:none!important}
+body button{display:inline-flex;align-items:center;justify-content:center;padding:0;background:none;border:none;color:var(--fg);border-radius:10px;flex-shrink:0;width:32px;height:32px}
+button svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;fill:none}
+button:hover{background:color-mix(in srgb,var(--fg) 9%,transparent)}
+button[aria-pressed=true]{color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+#preview{margin-inline-start:8px;position:relative}
+#preview:before{content:"";position:absolute;inset-inline-start:-6px;width:1px;height:16px;background:var(--line)}
+#quit{color:var(--soft)}
+#quit:hover{color:var(--danger);background:var(--danger-bg)}
+body:not(.preview) :is(.stage,.log){display:none}
+body:not(.preview) main{display:block}
+body:not(.preview) .sidebar{background:none;display:block;border:none}
+body footer{display:flex;align-items:center;gap:7px;padding:5px;background:light-dark(#ffffffeb,#0c1119bf);border:1px solid var(--line);border-radius:17px}
+body footer:focus-within{border-color:var(--accent)}
+body #promptInput{min-width:0;flex:1;padding:0 4px;border:0;box-shadow:none;background:none;font:inherit;color:var(--fg);height:36px}
+body #promptInput::placeholder{color:var(--soft);opacity:1}
+body footer button{height:36px;width:36px;border-radius:12px}
+#micBtn{background:color-mix(in srgb,var(--accent) 11%,transparent);color:var(--accent)}
+#micBtn svg{width:20px;height:20px}
+#micBtn.mic-on,#sendBtn{background:var(--accent);color:var(--on)}
+#sendBtn{font-size:0;border-radius:50%;height:32px;width:32px}
+#sendBtn:before{content:"";height:17px;width:17px;background:currentColor;clip-path:polygon(50% 0,98% 47%,89% 56%,57% 24%,57% 100%,43% 100%,43% 24%,11% 56%,2% 47%)}
+#stopBtn{display:flex!important;gap:4px;width:auto;padding:0 12px 0 9px;color:var(--danger);background:var(--danger-bg);font-size:13px}
 #stopBtn svg{fill:currentColor}
-#quit:hover{background:#a22d39;color:white}
-body #sendBtn{color:#211634;background:#bea6ff;border:none;padding-inline:17px}
-body #promptInput{border-color:#414147;color:white}
-body #promptInput::placeholder{color:#b1b1bd}
-@media(prefers-reduced-motion:reduce){body button{transition:none!important}}
+#stopBtn:hover{background:#b8263a;color:white}
+#micBtn:hover,#sendBtn:hover{filter:brightness(1.12)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.wave,.mic-on svg{display:none}
+.mic-on .wave{display:flex;gap:2px;align-items:center}
+.wave i{width:2px;height:8px;background:currentColor;border-radius:2px}
+.wave i:nth-child(even){height:15px;animation-delay:-.45s}
+.wave i:nth-child(3){height:20px;animation-delay:-.2s}
+@media(prefers-reduced-motion:no-preference){.wave i{animation:pulse .72s ease-in-out infinite alternate}@keyframes pulse{to{transform:scaleY(.45)}}}
+@media(prefers-reduced-motion:reduce){body button{transition:none}}
+@media(prefers-reduced-transparency:reduce){body{background:var(--panel)}}
+body.preview main{grid-template-columns:1fr minmax(310px,42%)}
+body.preview .stage{min-width:0}
+body.preview #screenImg{pointer-events:none}
+body.preview footer{margin:6px}
+@media(max-width:459px){.brand .badge,.grip{display:none}.controls{gap:0}.controls button{width:27px}}

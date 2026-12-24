@@ -489,7 +489,7 @@ For interactive Agent sessions, paired browsers follow the Desktop session's per
 2. On the **same computer**, point a dedicated HTTPS site at the displayed loopback upstream, not the LAN port. Use a trusted certificate for your domain or IP. No address registration is needed, including when the address changes.
 3. Open your own HTTPS URL and sign in with the password, not a pairing code. Changing the address requires a fresh sign-in. PI-Desktop does not provide a domain, certificate or tunnel.
 
-Example Nginx `location` inside an **HTTPS-only** server, using the default upstream. Preserve the original `Origin` and `Host` (including any port), and overwrite the forwarded scheme at the TLS proxy:
+Example Nginx `location` inside an **HTTPS-only** server, using the default upstream. Preserve the original `Origin` and `Host` (including any port), overwrite the forwarded scheme at the TLS proxy, and append the real client address to `X-Forwarded-For`:
 
 ```nginx
 location / {
@@ -497,6 +497,7 @@ location / {
     proxy_http_version 1.1;
     proxy_set_header Host $http_host;
     proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_buffering off;
     proxy_cache off;
     proxy_read_timeout 90s;
@@ -504,7 +505,9 @@ location / {
 }
 ```
 
-**Treat the password as access to your computer.** It grants access to local projects and chats, including temporary chats, and tasks run under Desktop permissions. Browser tool approvals start off; this does not disable Auto. Limit sign-in attempts at your proxy and never log credentials. Public sessions expire after 12 hours or on Desktop restart. Rotate the password to sign everyone out and prevent reuse; removing a device alone does not change the password. Turning public access off removes the password. Also remove the proxy route when no longer needed.
+The listener allows five wrong passwords per client address in a rolling minute and answers `LOGIN_LIMIT` (429) for that address only; a correct login clears it. It reads only the rightmost valid `X-Forwarded-For` entry, which the proxy appends. If the header is missing or unusable, every request falls back to the loopback address and shares one bucket, so a blocked client would delay the others. The count lives in memory, is bounded, and is cleared by a restart or password change.
+
+**Treat the password as access to your computer.** It grants access to local projects and chats, including temporary chats, and tasks run under Desktop permissions. Browser tool approvals start off; this does not disable Auto. Limit sign-in attempts at your proxy too and never log credentials. Public sessions expire after 12 hours or on Desktop restart. Rotate the password to sign everyone out and prevent reuse; removing a device alone does not change the password. Turning public access off removes the password. Also remove the proxy route when no longer needed.
 
 ---
 
@@ -988,3 +991,9 @@ Select a saved host to open its VOS page beside the sidebar. Use **Back to chat*
 ### VAI build notifications
 
 GitHub Actions reports new VAI product builds to the VAI Feishu group using repository secrets `FEISHU_APP_ID`, `FEISHU_APP_SECRET` and `VAI_FEISHU_CHAT_ID`. Failures include job and step details when available, plus a link to the run. VOS store publication is reported separately by vos-publisher.
+
+### Desktop controls · 桌面控制
+
+在现有设置的 MiniSkydive / Freefall 中选择模型并启动。macOS 两个引擎和 Windows MiniSkydive 默认打开原版操作界面。首次启动请按系统提示授权，模型和账号仍从主应用设置中更改。选择「Vivi 悬浮条」可使用统一工具。Windows Freefall 直接打开悬浮条。实控会操作桌面，演练只规划，引导由你执行，后台操作须填写已启动的应用名（例如 notepad）。确认共享范围后再使用。点麦克风开始或停止语音，输入指令按回车发送。点画笔选择标注工具，点预览查看记录。红色停止键中断当前任务，× 或 Ctrl+Shift+F12 退出会话。此功能仅限桌面端，公开 API 不变。
+
+Select models and start from the existing MiniSkydive / Freefall settings. Both macOS engines and MiniSkydive on Windows open their original controls by default. Grant permissions when prompted. Change accounts and models in the host app. Choose Vivi toolbar to use shared tools. Windows Freefall opens the toolbar directly. Live mode controls your desktop. Dry run only plans, Guide leaves actions to you, and Background requires a running app name such as notepad. Review sharing before proceeding. Toggle the microphone for speech or type and press Enter. Use the pen for annotations and Preview for history. Stop interrupts the task. Close or press Ctrl+Shift+F12 to end the session. Desktop only. The public API is unchanged.

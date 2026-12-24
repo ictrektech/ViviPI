@@ -142,7 +142,7 @@ async function load(reuse = false) {
       if (data.engine === key) return;
       // Keep both sets of fields in the encrypted settings file, including unsaved edits.
       const profiles = data.modelProfiles ??= {};
-      const profile = () => Object.fromEntries(['vision','llm','token','fallback','audio','asr','speech']
+      const profile = () => Object.fromEntries(['vision','llm','token','fallback','audio','asr','speech','interface']
         .map(field => [field, structuredClone(data[field])]));
       profiles[data.engine] = profile();
       const next = profiles[key];
@@ -150,6 +150,7 @@ async function load(reuse = false) {
         for (const field of Object.keys(profiles[data.engine])) data[field] = next[field];
         delete profiles[key];
       }
+      if (!next) delete data.interface;
       data.engine = key;
       try { await load(true); } catch { statusLine.textContent = message(); }
       models.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
@@ -189,6 +190,24 @@ async function load(reuse = false) {
   const prefs = element(models,'div');
   prefs.className = 'surface';
   element(models,'p',t('实控会将屏幕发送给所选模型。Esc 中断任务，Ctrl+Shift+F12 退出。','Live control shares your screen with the selected model. Esc interrupts a task. Ctrl+Shift+F12 exits.'));
+  if (!mac && freefall) {
+    data.controlMode ??= 'drive';
+    field(prefs,t('操作模式','Control mode'),data,'controlMode',[
+      {id:'drive',label:t('实控','Live control')},{id:'dry-run',label:t('演练','Dry run')},
+      {id:'guide',label:t('引导','Guide')},{id:'background',label:t('后台操作','Background')}
+    ]);
+    prefs.querySelector('select').onchange = () => load(true);
+    if (data.controlMode !== 'drive') {
+      field(prefs,t('应用名（后台必填）','App name (required in background)'),data,'privateApp');
+      field(prefs,t('时间上限（秒）','Time limit (seconds)'),data,'timeLimit',[30,60,120,300].map(n=>({id:String(n),label:String(n)})));
+      data.timeLimit ??= '30';
+    }
+  } else {
+    data.interface ??= 'native';
+    field(prefs,t('操作界面','Interface'),data,'interface',[
+      {id:'native',label:t('原版悬浮界面','Original controls')},{id:'vivi',label:t('Vivi 悬浮条','Vivi toolbar')}
+    ]);
+  }
   field(prefs, t('全局快捷键（会话期间）','Global shortcuts during the session'), data, 'shortcuts');
   const shortcuts = t('Ctrl+空格切换语音，Alt+空格显示或隐藏悬浮条或控制台，Alt+D 切换画笔。', 'Ctrl+Space toggles voice. Alt+Space shows or hides the bar or console. Alt+D toggles drawing.');
   data.captions ??= true;

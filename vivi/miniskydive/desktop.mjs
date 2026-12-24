@@ -8,8 +8,8 @@ export const isLayer = win => Boolean(win && win === layer);
 
 export function floatingOptions() {
   const { x, y, width, height } = screen.getPrimaryDisplay().workArea;
-  const w = Math.min(604, width);
-  return { width:w, height:102, x:x + Math.floor((width-w)/2), y:y+height-120,
+  const w = Math.min(570, width);
+  return { width:w, height:114, x:x + Math.floor((width-w)/2), y:y+height-140,
     show:false, frame:false, transparent:true, resizable:false, hasShadow:false,
     alwaysOnTop:true, skipTaskbar:true, ...(process.platform === 'darwin' && { type:'panel' }) };
 }
@@ -84,7 +84,7 @@ export async function mountBar(win, config, register) {
   await overlay.loadFile(join(base,'ink.html'));
   await wc.executeJavaScript('document.head.appendChild(document.createElement("style")).textContent='+JSON.stringify(await readFile(join(base,'bar.css'),'utf8')));
   const name = config.engine === 'freefall' ? 'Freefall' : 'MiniSkydive';
-  await wc.executeJavaScript('window.barInfo=' + JSON.stringify({name}) + ';\n' +
+  await wc.executeJavaScript('window.barInfo=' + JSON.stringify({name,mode:!process.platform.startsWith('win') || name !== 'Freefall' ? 'drive' : config.controlMode || 'drive'}) + ';\n' +
     await readFile(join(base,'bar.js'),'utf8'));
   if (win.isDestroyed()) return;
   overlay.showInactive();

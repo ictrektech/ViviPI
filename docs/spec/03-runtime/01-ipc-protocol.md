@@ -134,10 +134,32 @@ returned as `legacy` single-root groups. Group memory and instructions are
 shared by all sessions whose primary path belongs to the group. The first
 selected root is primary at creation; `project-group/update` may promote any
 other selected root by naming it as `primary`, and the host then stores that
-root first. The primary path is the default builtin-tool workspace. The runtime
-advertises all registered roots; an absolute path under an additional root is
-canonicalized and executed against that root, while arbitrary external paths
-still require the ordinary permission flow.
+root first. A folder can be registered as an additional root in several
+groups, including when one group owns it as `primary`. Session group context
+prefers the primary owner and falls back to a sole exact secondary membership.
+The primary path is the default builtin-tool workspace. The runtime advertises
+all registered roots; an absolute path under an additional root of that group
+is canonicalized and executed against that root under the normal session
+permission mode, while arbitrary external paths still require the ordinary
+permission flow. Windows case-insensitive fallback for workspace roots requires
+a single primary match with no distinct registered spelling of the same folded
+path, and an exact registered spelling always resolves that registration first.
+Project deletion distinguishes primary conflicts (`details.ownerName`) and
+shared membership (`details.reason = "SHARED_ROOT"`) from busy sessions or tasks.
+Adding a folder that still owns chats, memory, or scheduled work without a stored
+owner — its own standalone project, or only another project's additional folder —
+is refused with `details.reason = "INDEPENDENT_OWNER"` or
+`"SECONDARY_WITHOUT_OWNER"` and `details.ownerName`, because that project keeps
+what it owns and the folder has to become a primary folder first. Another group
+cannot make a standalone project's folder its primary folder
+(`INDEPENDENT_OWNER`) either; creating a group or upgrading that project itself
+still merges it. A folder without a primary owner that several groups register
+accepts neither a primary claim nor another registration until one of them
+promotes it. Detaching a root another project still registers returns
+`details.reason = "SHARED_ROOT_IN_USE"` and that project's name. Group ownership,
+membership, and deletion compare one identity key: the normalized stored
+spelling, with case left to `canonicalize`, so two spellings of one folder never
+become two owners.
 
 Desktop compares registered roots after normalizing separators, trailing
 slashes and Windows extended drive and UNC prefixes. Preserve drive roots,
@@ -274,15 +296,10 @@ renders the image at that position. An attachment without it keeps the trailing
 position.
 Invalid attachment paths fail with `PATH_OUTSIDE_WORKSPACE`.
 
-Regenerate history (D109) also uses session channels:
-
-- `pi-desktop/session/saveRevision`
-- `pi-desktop/session/listRevisions`
-- `pi-desktop/session/activateRevision`
-
-Root user turns may include `revisionRootId`, `revisionCount`, and
-`activeRevision`. Activating a revision replaces the live tail with
-`prefix + archived branch` and disposes the session agent.
+Regenerate, retry, and edit-resend rewrite the transcript through the host-owned
+`session.truncateFrom` call: the discarded answer tail is removed and is not
+archived or restorable. There is no answer-version pager, no revision metadata
+on user messages, and no revision save/list/activate channel.
 The sidecar receives only the prepared attachment subset needed for the current
 turn. On a vision runtime, persisted refs are hydrated from session-bound
 attachment/scratch/project roots. The current prompt row is excluded by message
@@ -959,7 +976,8 @@ Main sends two events:
 - `pi-desktop/notification/event/changed` after `session.endTurn` returns a
   newly inserted record. Renderer merges the record into its bounded local list
   and recalculates the exact unread count. A terminal result already visible in
-  the focused current chat, repeated terminal updates, and aborted turns emit
+  the focused current chat, a `completed` turn whose session still has a running
+  background subagent, repeated terminal updates, and aborted turns emit
   nothing.
 - The durable `id` is the renderer and Electron native-delivery idempotency key.
   A repeated `notification.changed` payload for an id already present in the
@@ -1201,7 +1219,10 @@ Minimal interface:
   `WORKTREE_*` code
 - `session/open(sessionId)` — validate and select an existing durable session
   through the reviewed desktop-control path; it does not create or mutate the
-  session
+  session. When trusted plugin UI input starts an open synchronously in the
+  plugin callback and the open succeeds, the host restores, shows, and focuses
+  the main window before delivering one selection event. Deferred plugin calls,
+  MCP callers, and other non-gesture calls remain focus-neutral.
 - `session/fork({ sessionId, title?, throughMessageId? }) -> { session: SessionDetail }`
 - `session/get({ id, messageBefore?, messageAround?, messageLimit?, contentLimit? })` — without
   read-window options returns the complete UI projection; with them returns a
@@ -1346,7 +1367,7 @@ fallback title is reserved for non-UI callers.
 The host assigns a new session id, message ids, and tool-call ids; it copies
 the durable project/provider/model/mode/thinking/permission configuration but
 does not copy turns, notifications, artifacts, scratch data, permission
-grants, or regenerate revisions. The source session remains unchanged.
+grants. The source session remains unchanged.
 Message-scoped assistant Fork/Edit uses this option so the child receives a
 new session id and therefore cannot reuse or mutate the source pi runtime or
 its provider cache.
@@ -2799,7 +2820,7 @@ compatibility. `session/get`, `session/open`, `session/fork`, `agent/prompt`,
 `agent/stop`, and `agent/abort` route opaque `native-pi:` ids to the Node
 sidecar. Native file paths never enter renderer payloads.
 
-Native rename/delete/move/revision/configuration/scratch/Plan/Goal/queue/
+Native rename/delete/move/configuration/scratch/Plan/Goal/queue/
 collaboration operations return an explicit unsupported/invalid-argument error.
 `session/fork` for a native id returns `{ session: SessionDetail }` for one new
 child JSONL and never mutates the parent; an anchor id that is not a message on
@@ -2923,3 +2944,63 @@ window, and the owner's own failure code arrives through the main window, which
 is the frame that ran the action. A widget action never changes call state by
 itself: it is forwarded to the owner frame, and the resulting state reaches the
 widget through the same authoritative view the owner receives.
+
+## 17. Session Experts & Exclusive Host Task Slot API
+
+IPC channels defined in `packages/shared/src/protocol.ts` for orthogonal Base
+Modes (`agent` | `ptc`), multi-version Session Experts, and the exclusive Host
+Task Slot (`none` | `plan` | `goal`). See
+[19-session-experts.md](../07-plugins/19-session-experts.md).
+
+| IPC channel | Direction | Contract |
+| --- | --- | --- |
+| `pi-desktop/experts/list` | Renderer → Main | `{ projectPath?: string \| null }` → `{ experts: ExpertCatalogEntry[] }` (enabled plugins' `latest` versions only; empty on remote workspaces) |
+| `pi-desktop/experts/resolve` | Renderer → Main | `{ sessionId?: string, binding?: SessionExpertBinding }` → `{ resolution: ExpertResolutionStatus \| null }` |
+| `pi-desktop/experts/confirmResolve` | Renderer → Main | `ExpertConfirmationResolution` → `{ confirmation: ExpertConfirmationRequest }` |
+| `pi-desktop/experts/pendingConfirmations` | Renderer → Main | `sessionId: string` → `{ confirmations: ExpertConfirmationRequest[] }` |
+| `pi-desktop/task/enterPlan` | Renderer → Main | `{ sessionId, filePath? }` → `{ ok: true, task: SessionTaskSlot }` |
+| `pi-desktop/task/exitPlan` | Renderer → Main | `{ sessionId }` → `{ ok: true, task: SessionTaskSlot }` |
+| `pi-desktop/task/startGoal` | Renderer → Main | `{ sessionId, objective, acceptance?, maxTurns? }` → `{ ok: true, task: SessionTaskSlot, goal }` |
+| `pi-desktop/experts/event/changed` | Main → Renderer | emitted when plugins/Experts change or a session lazily upgrades `boundVersion` |
+| `pi-desktop/task/event/changed` | Main → Renderer | emitted when a session's exclusive Host Task Slot changes |
+
+### New `AgentEvent` variants (`packages/shared/src/types/agent.ts`)
+
+```ts
+| { type: "expert_confirmation_request"; request: ExpertConfirmationRequest }
+| {
+    type: "expert_confirmation_resolved";
+    confirmationId: string;
+    status: ExpertConfirmationStatus;
+    actionId?: string;
+    note?: string;
+  }
+| { type: "session_task_changed"; task: SessionTaskSlot }
+```
+
+### New `AgentActivity` variants (`packages/shared/src/types/sessions.ts`)
+
+```ts
+| {
+    phase: "expert-checking";
+    since: number;
+    expertLabel?: string;
+    revisionCount?: number;
+  }
+| {
+    phase: "expert-revising";
+    since: number;
+    expertLabel?: string;
+    revisionCount: number;
+    reason?: string;
+  }
+```
+
+### New `SessionSummary` fields (`packages/shared/src/types/sessions.ts`)
+
+```ts
+epoch?: number;                        // CURRENT_SESSION_EPOCH = 2
+baseMode?: BaseMode;                   // "agent" | "ptc"
+expert?: SessionExpertBinding | null;  // permanently locked after first send
+task?: SessionTaskSlot;                // { kind: "none" } | plan | goal
+```

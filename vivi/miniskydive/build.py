@@ -9,17 +9,24 @@ source = Path(sys.argv[1]).resolve()
 freefall = Path(sys.argv[2]).resolve()
 tmp = Path(os.environ["RUNNER_TEMP"]) / "mini-build"
 out = root / "runtime"
+from native_build import build_clients
+build_clients(source, freefall, out, tmp)
+
+
 def call(*args):
     subprocess.run([sys.executable, *args], check=True)
 
-call("-m", "pip", "install", "pyinstaller>=6.12,<7", "websockets>=14,<16", "mss==10.2.0",
+call("-m", "pip", "install", "pyinstaller>=6.12,<7", "websockets>=15,<16", "mss==10.2.0", "python-socks", "msgpack", "cryptography",
      "pyobjc-framework-ScreenCaptureKit; sys_platform=='darwin'", str(source))
 call("-m", "pip", "install", "--no-deps", "silero-vad==6.2.0")
 from importlib.util import find_spec
 vad = Path(find_spec("silero_vad").origin).parent / "data/silero_vad.onnx"
+os.environ["PYTHONPATH"] = str(freefall / "src") + os.pathsep + os.environ.get("PYTHONPATH", "")
 call("-m", "PyInstaller", "--add-data", str(vad) + os.pathsep + "models", "--noconfirm", "--name", "MiniSkydive",
      "--distpath", str(out), "--workpath", str(tmp), "--specpath", str(tmp),
-     "--paths", str(freefall / "src"),
+     "--paths", str(freefall / "src"), "--paths", str(tmp),
+     "--collect-all", "freefall", "--collect-all", "sounddevice",
+     *(["--hidden-import", "miniskydive_win", "--hidden-import", "tkinter"] if os.name == "nt" else []),
      "--add-data", str(freefall / "LICENSE") + os.pathsep + "Freefall",
      "--collect-all", "skydive_agent", "--collect-all", "sherpa_onnx",
      "--collect-all", "onnxruntime", "--collect-all", "uvicorn",
