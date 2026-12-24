@@ -16,13 +16,11 @@ test "$(grep -c 'BEGIN CERTIFICATE' signer.pem)" = 1
 test "$(openssl x509 -in signer.pem -outform DER | sha256sum | cut -d' ' -f1)" = '016da30a88c824f46e4fffa9d6e26e186a4005aa5d1f717683ae07b62d3b0932'
 test "$(head -1 manifest)" = "$GITHUB_REPOSITORY $GITHUB_SHA $GITHUB_RUN_ID $attempt $version"
 tail -n +2 manifest > checksums
-for arch in arm64 x64; do
-  for ext in dmg zip; do
-    file="ViviPI-$version-mac-$arch.$ext"
-    grep -Fxq "$file" < <(cut -c67- checksums)
-    test -s "$file"
-  done
+for ext in dmg zip; do
+  file="ViviPI-$version-mac-arm64.$ext"
+  grep -Fxq "$file" < <(cut -c67- checksums)
+  test -s "$file"
 done
-test "$(wc -l < checksums)" -eq 4
+test "$(wc -l < checksums)" -eq 2
 sha256sum --strict --check checksums
 test -s ViviPI-update.json

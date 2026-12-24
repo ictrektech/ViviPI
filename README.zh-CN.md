@@ -636,7 +636,6 @@ Agent / PTC / Plan / Goal
 | Platform | Architecture  | Package                                 |
 | -------- | ------------- | --------------------------------------- |
 | macOS    | Apple Silicon | `.dmg` / `.zip`                         |
-| macOS    | Intel         | `.dmg` / `.zip`                         |
 | Windows  | x64           | 安装程序 / `.zip`                       |
 | Linux    | x64 / ARM64   | `.AppImage` / `.deb` / `.rpm` / `.asar` |
 

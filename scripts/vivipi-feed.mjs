@@ -26,8 +26,7 @@ async function entry(asset) {
   assert.equal(sha256.digest('hex'),asset.digest);
   return {url:asset.name,sha512:sha512.digest('base64'),size};
 }
-const mac = await Promise.all(['x64','arm64'].map(arch =>
-  entry(installer(envelope,'darwin',arch).zip)));
+const mac = [await entry(installer(envelope,'darwin','arm64').zip)];
 const win = [await entry(installer(envelope,'win32','x64'))];
 for (const [name, files] of [['latest-mac.yml',mac],['latest.yml',win]]) {
   const lines = ['version: '+normalized,'files:'];

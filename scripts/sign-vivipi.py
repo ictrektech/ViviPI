@@ -100,7 +100,7 @@ def prepare(version, arch, output):
         raise SystemExit("Unexpected application bundle")
     if read("plutil", "-extract", "CFBundleShortVersionString", "raw", info) != version:
         raise SystemExit("Unexpected application version")
-    expected = "x86_64" if arch == "x64" else arch
+    expected = "arm64"
     if read("lipo", "-archs", app / "Contents/MacOS/ViviPI").split() != [expected]:
         raise SystemExit(f"Unexpected application architecture for {arch}")
     updater = Path("vivi/vos/vivi-vos-update.mjs")
@@ -212,7 +212,7 @@ if __name__ == "__main__":
     windows = Path("unsigned/desktop-win-x64") / f"ViviPI-{version}-win-x64.exe"
     with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as scratch:
         work = Path(scratch)
-        inputs = [prepare(version, arch, work) for arch in ("arm64", "x64")]
+        inputs = [prepare(version, "arm64", work)]
         proof = work / f"mac-{run_id}-{attempt}.cms"
         assets = sign(inputs, work, header, proof, windows, version, credentials, update)
         for asset in [*assets, proof]:

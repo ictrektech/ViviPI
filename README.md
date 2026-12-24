@@ -61,8 +61,8 @@ release manually from [GitHub Releases](https://github.com/ictrektech/ViviPI/rel
 The standard desktop updater reads latest-mac.yml on macOS and latest.yml on Windows. Generate both by running `node scripts/vivipi-feed.mjs "$version"` on the final dist directory after signing. The feed compares numeric SemVer revisions while download URLs retain the exact public tag and filenames. Keep ViviPI-update.json for the separate ViviPI settings entry.
 
 The CI builds the pinned MiniSkydive and Freefall sources from VAI modules
-on each target. An isolated macos-release job signs and notarizes both Mac
-architectures. No VOS image, VOS package or store publication is involved.
+on each target. An isolated macos-release job signs and notarizes the Apple silicon
+build. The Windows x64 installer remains available. No VOS image, VOS package or store publication is involved.
 The desktop integration under vivi/ adapts code from ictrektech/ViviCode
 under its included Apache license. Keep upstream copyrights intact.
 
@@ -705,7 +705,6 @@ Agent / PTC / Plan / Goal
 | Platform | Architecture  | Package                                 |
 | -------- | ------------- | --------------------------------------- |
 | macOS    | Apple Silicon | `.dmg` / `.zip`                         |
-| macOS    | Intel         | `.dmg` / `.zip`                         |
 | Windows  | x64           | Installer / `.zip`                      |
 | Linux    | x64 / ARM64   | `.AppImage` / `.deb` / `.rpm` / `.asar` |
 
