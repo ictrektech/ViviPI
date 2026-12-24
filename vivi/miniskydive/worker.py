@@ -162,6 +162,11 @@ async def run():
 
     if native:
         routes = {"/v1/device", "/v1/config", "/v1/session", "/health"}
+        if sys.platform == "win32":
+            # The original Windows peer owns capture, audio, cursor and input.
+            # Never start a second WebSocket session from the toolbar.
+            routes.add("/console")
+            server.CONSOLE_HTML = server.CONSOLE_HTML.split("<script>", 1)[0] + "</body></html>"
 
     async def private(scope, receive, send):
         if scope["type"] != "lifespan":

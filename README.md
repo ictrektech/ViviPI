@@ -992,8 +992,14 @@ Select a saved host to open its VOS page beside the sidebar. Use **Back to chat*
 
 GitHub Actions reports new VAI product builds to the VAI Feishu group using repository secrets `FEISHU_APP_ID`, `FEISHU_APP_SECRET` and `VAI_FEISHU_CHAT_ID`. Failures include job and step details when available, plus a link to the run. VOS store publication is reported separately by vos-publisher.
 
-### Desktop controls · 桌面控制
+### Vivi 桌面控制条 · Vivi desktop toolbar
 
-在现有设置的 MiniSkydive / Freefall 中选择模型并启动。macOS 两个引擎和 Windows MiniSkydive 默认打开原版操作界面。首次启动请按系统提示授权，模型和账号仍从主应用设置中更改。选择「Vivi 悬浮条」可使用统一工具。Windows Freefall 直接打开悬浮条。实控会操作桌面，演练只规划，引导由你执行，后台操作须填写已启动的应用名（例如 notepad）。确认共享范围后再使用。点麦克风开始或停止语音，输入指令按回车发送。点画笔选择标注工具，点预览查看记录。红色停止键中断当前任务，× 或 Ctrl+Shift+F12 退出会话。此功能仅限桌面端，公开 API 不变。
+在「设置 → MiniSkydive / Freefall」为各引擎选择模型并启动。首次使用按系统提示授权。账号、接口、模型和密钥在主应用修改，停止后再启动生效。点麦克风切换语音，输入文字按回车发送。控制条和设置里的停止键都结束控制，等待显示「未启动」后再启动。Esc 用于中断当前任务。
 
-Select models and start from the existing MiniSkydive / Freefall settings. Both macOS engines and MiniSkydive on Windows open their original controls by default. Grant permissions when prompted. Change accounts and models in the host app. Choose Vivi toolbar to use shared tools. Windows Freefall opens the toolbar directly. Live mode controls your desktop. Dry run only plans, Guide leaves actions to you, and Background requires a running app name such as notepad. Review sharing before proceeding. Toggle the microphone for speech or type and press Enter. Use the pen for annotations and Preview for history. Stop interrupts the task. Close or press Ctrl+Shift+F12 to end the session. Desktop only. The public API is unchanged.
+- Mac 上，MiniSkydive 的画笔打开标注工具，更多菜单提供任务历史和设置。从历史中可重新执行任务。Freefall 的工具按钮打开命令与共享面板，可按住指定快捷键说话，在设置中选择共享应用和控制模式。授予实控权限前请核对目标。
+- Windows 上，点画笔展开标注，点预览查看画面和记录。MiniSkydive 的设备设置可调整虚拟光标与画质。Freefall 支持实控、演练、引导和后台操作。后台操作须指定运行中的应用名（如 notepad），确认共享范围后执行。仅限桌面端，公开 API 不变。
+
+Choose models per engine under Settings → MiniSkydive / Freefall and start. Grant permissions when prompted. Change accounts, endpoints, models and keys in the host settings, then stop and restart control. Toggle the microphone for speech or type and press Enter. Stop in either view ends control. Wait for Stopped before restarting. Esc interrupts the current task.
+
+- On Mac, MiniSkydive opens drawing tools from the pen and provides task history, replay and settings through More. Freefall opens its command and sharing panel from Controls. Hold the configured talk shortcut for speech. Review the target app and control mode before granting live access.
+- On Windows, open the pen for annotations or Preview for the screen and activity. MiniSkydive device settings include virtual cursor and image quality. Freefall supports Live control, Dry run, Guide and Background. For Background, enter the name of a running app such as notepad and confirm the sharing scope. Desktop only. The public API is unchanged.

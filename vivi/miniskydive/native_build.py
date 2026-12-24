@@ -15,6 +15,19 @@ def patch(file, old, new):
 
 
 def adapt_mini(src):
+    bar = src / "MiniSkydiveApp/FloatingCompanionView.swift"
+    patch(bar, 'Button { vm.stopCurrentTask() }', 'Button { vm.stopCurrentTask(); NSApp.terminate(nil) }')
+    patch(bar, 'Button("Stop") { vm.stopCurrentTask() }', 'Button("Stop") { vm.stopCurrentTask(); NSApp.terminate(nil) }')
+    patch(bar, 'Stop current action (Esc)', 'Stop control')
+    patch(bar, '            mainFloatingBar\n', """            ViviControl(engine: "MiniSkydive", status: phaseDisplay.label,
+                listening: vm.liveEnabled, draft: $vm.draftText,
+                toggleVoice: { vm.setLive(!vm.liveEnabled) },
+                submit: { vm.submitDraft() }, interrupt: { vm.stopCurrentTask() },
+                tools: { drawer = drawer == .ink ? .none : .ink },
+                history: { drawer = drawer == .activity ? .none : .activity },
+                settings: openSettings,
+                finish: { vm.stopCurrentTask(); NSApp.terminate(nil) })
+""")
     kit = src / "MiniSkydiveKit"
     client = kit / "Session/SkydiveSessionClient.swift"
     vm = src / "MiniSkydiveApp/MiniSkydiveViewModel.swift"
@@ -44,8 +57,25 @@ def adapt_mini(src):
 
 
 def adapt_freefall(src):
+    patch(src / "FreefallApp/PopoverView.swift", "Button { state.stop() }", "Button { state.stop(); NSApp.terminate(nil) }")
     state = src / "FreefallApp/AppState.swift"
     main = src / "FreefallApp/main.swift"
+    patch(src / "FreefallCore/BrainLaunch.swift", '        Provider(name: "Demo",', """        Provider(name: "Vivi", vendor: "openai-compatible", keyAccount: nil,
+                 defaultModel: ProcessInfo.processInfo.environment["VIVI_MODEL"] ?? "", keyHint: "Select the model in Vivi"),
+        Provider(name: "Demo",""")
+    patch(state, 'if let saved = d.string(forKey: "provider") {', """if let selected = ProcessInfo.processInfo.environment["VIVI_MODEL"] {
+            provider = "Vivi"
+            model = selected
+        } else if let saved = d.string(forKey: "provider") {""")
+    patch(state, '        Disclosure.recipients(provider: provider,', """        if let destination = ProcessInfo.processInfo.environment["VIVI_DESTINATION"] {
+            return [destination]
+        }
+        return Disclosure.recipients(provider: provider,""")
+    patch(state, '        consent.accept(shownRecipients)', """        consent.accept(shownRecipients)
+        if ProcessInfo.processInfo.environment["VIVI_ENDPOINT"] != nil { onboarded = true }""")
+    patch(main, 'if !state.onboarded { show("onboarding") } else { openCommandBox() }',
+          'if !state.disclosureAccepted { state.connect() } else { openCommandBox() }')
+    patch(main, '    var commandPanel: NSPanel?', '    var commandPanel: NSPanel?\n    var viviPanel: NSPanel?')
     patch(state, 'brainURL = d.string(forKey: "brainURL")', 'brainURL = ProcessInfo.processInfo.environment["VIVI_ENDPOINT"] ?? d.string(forKey: "brainURL")')
     patch(state, 'autoStartBrain = d.object(forKey: "autoStartBrain") as? Bool ?? true', 'autoStartBrain = false')
     patch(state, 'guard let url = BrainLaunch.sessionURL(brainURL) else {', 'guard let url = BrainLaunch.sessionURL(ProcessInfo.processInfo.environment["VIVI_ENDPOINT"] ?? brainURL) else {')
@@ -66,7 +96,9 @@ def adapt_freefall(src):
     patch(main, 'appMenu.addItem(updateItem)', 'updateItem.isHidden = true')
     patch(main, '        if !state.onboarded {\n            state.pickFirstModel {}', '''        if ProcessInfo.processInfo.environment["VIVI_ENDPOINT"] != nil {
             state.connect()
-            if state.disclosureAccepted { openCommandBox() }
+            viviPanel = FreefallControl.panel(state: state) { [weak self] item in
+                if item == "controls" { self?.openCommandBox() } else { self?.show(item) }
+            }
         } else if !state.onboarded {
             state.pickFirstModel {}''')
 
@@ -75,6 +107,10 @@ def mac_app(repo, name, out, tmp):
     source = tmp / (name + "-swift")
     shutil.copytree(repo / "app", source, ignore=shutil.ignore_patterns(".build", "build"), dirs_exist_ok=True)
     (adapt_mini if name == "MiniSkydive" else adapt_freefall)(source / "Sources")
+    frontend = source / "Sources" / (name + "App")
+    shutil.copy2(Path(__file__).with_name("ViviControl.swift"), frontend)
+    if name == "Freefall":
+        shutil.copy2(Path(__file__).with_name("FreefallControl.swift"), frontend)
     swift = ["swift", "build", "-c", "release"]
     subprocess.run([*swift, "--product", name + "App"], cwd=source, check=True)
     binary = Path(subprocess.check_output([*swift, "--show-bin-path"], cwd=source, text=True).strip()) / (name + "App")
@@ -99,6 +135,7 @@ def mac_app(repo, name, out, tmp):
 def windows(mini, freefall, out, tmp):
     ui = tmp / "miniskydive_win.py"
     shutil.copy2(mini / "windows/miniskydive_win.py", ui)
+    patch(ui, 'command=self._on_stop_clicked,', 'command=self._quit_app,')
     patch(ui, 'websockets.connect(self.ws_url,', 'websockets.connect(self.ws_url, additional_headers={"X-Vivi-Session": os.environ["VIVI_SESSION"]}, proxy=None,')
     patch(ui, '_NO_PROXY_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))',
           '''_NO_PROXY_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -127,6 +164,42 @@ _NO_PROXY_OPENER.addheaders = [("X-Vivi-Session", os.environ["VIVI_SESSION"])]''
             _ => None,
         }
     }))""")
+    patch(ui, '        self.live_on = True', '        self.live_on = False')
+    patch(ui, '        self._layout_floating_bar()', '        self.root.withdraw()')
+    patch(ui, '        self.status_label = lbl', """        self.status_label = lbl
+        print("VIVI", json.dumps({"status": lbl}), flush=True)""")
+    patch(ui, '        self.live_on = bool(on)', """        self.live_on = bool(on)
+        print("VIVI", json.dumps({"listening": self.live_on}), flush=True)""")
+    patch(ui, '        self.root.mainloop()', """        def read_commands():
+            for line in sys.stdin.buffer:
+                self.ui_queue.put(("vivi", json.loads(line)))
+            os._exit(0)
+        threading.Thread(target=read_commands, daemon=True).start()
+        self.root.mainloop()""")
+    patch(ui, '            if kind == "status":', """            if kind == "vivi":
+                if payload.get("toggle"):
+                    self._toggle_mic()
+                elif payload.get("interrupt"):
+                    self._on_stop_clicked()
+                elif payload.get("goal"):
+                    self.entry.delete(0, "end")
+                    self.entry.insert(0, payload["goal"])
+                    self._on_submit_text()
+                elif payload.get("clear"):
+                    self.clear_ink()
+                elif payload.get("settings"):
+                    self._open_settings_dialog()
+                elif payload.get("preview"):
+                    import base64
+                    try:
+                        frame = capture_windows_screen(max_edge=900, jpeg_quality=65, seq=0)
+                        print("VIVI", json.dumps({"image": base64.b64encode(frame.jpeg_bytes).decode()}), flush=True)
+                    except Exception:
+                        print("VIVI", json.dumps({"error": "Screen capture failed"}), flush=True)
+            elif kind == "status":""")
+    patch(ui, '                self._show_caption(str(payload), 7000)', """                print("VIVI", json.dumps({"message": str(payload)}), flush=True)
+                if os.environ.get("VIVI_CAPTIONS") != "0":
+                    self._show_caption(str(payload), 7000)""")
     cargo = tmp / "ff-target"
     subprocess.run(["cargo", "build", "--locked", "--release", "--bin", "freefall-windows",
                     "--target-dir", str(cargo)], cwd=clients, check=True)

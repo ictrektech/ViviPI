@@ -105,7 +105,13 @@ function field(parent, label, obj, key, options, secret = false) {
   };
 }
 let snapshot;
-let refreshState;
+let refreshState, renderState;
+let latest;
+window.mini.onState(current => {
+  if (latest && current.revision < latest.revision) return;
+  latest = current;
+  renderState?.(current);
+});
 async function load(reuse = false) {
   statusLine.textContent = t('正在读取模型…', 'Loading models…');
   if (!reuse) snapshot = await request('load');
@@ -165,7 +171,7 @@ async function load(reuse = false) {
   const override = t('选择已有模型会覆盖下方对应的地址、模型和密钥。已选视觉模型不使用备用接口。', 'Selected models override the corresponding endpoint, model and key below. Linked vision models disable fallback.');
   const titles = { llm:t('模型与备用接口','Model and fallback'), agent:t('设备与控制','Device and control'),
     context:t('上下文与记忆','Context and memory'), asr:t('语音识别','Speech recognition'), vad:t('语音活动检测','Voice activity detection') };
-  const choices = { dialect:['deepseek','qwen4'], mode:['local','http','ws','auto','mock'], backend:['silero','auto','energy'],
+  const choices = { dialect:['deepseek','qwen4','openai_realtime','gemini_live'], mode:['local','http','ws','auto','mock'], backend:['silero','auto','energy'],
     device_target:['auto','macos','windows','android','phone'], reflect_mode:['always','smart'], coord_space:['pixel','normalized'] };
   const fields = byId('fields');
   fields.replaceChildren();
@@ -203,10 +209,7 @@ async function load(reuse = false) {
       data.timeLimit ??= '30';
     }
   } else {
-    data.interface ??= 'native';
-    field(prefs,t('操作界面','Interface'),data,'interface',[
-      {id:'native',label:t('原版悬浮界面','Original controls')},{id:'vivi',label:t('Vivi 悬浮条','Vivi toolbar')}
-    ]);
+    data.interface = 'native';
   }
   field(prefs, t('全局快捷键（会话期间）','Global shortcuts during the session'), data, 'shortcuts');
   const shortcuts = t('Ctrl+空格切换语音，Alt+空格显示或隐藏悬浮条或控制台，Alt+D 切换画笔。', 'Ctrl+Space toggles voice. Alt+Space shows or hides the bar or console. Alt+D toggles drawing.');
@@ -224,13 +227,23 @@ async function load(reuse = false) {
   const state = element(permissions, 'p');
   element(permissions,'p',guidance);
   const syncState = current => {
-    byId('live').textContent = current.running ? t('运行中','Running') : t('未启动','Stopped');
+    if (latest && current.revision < latest.revision) current = latest;
+    latest = current;
+    const phase = current.phase || (current.running ? 'running' : 'idle');
+    byId('live').textContent = {
+      idle:t('未启动','Stopped'), starting:t('启动中…','Starting…'),
+      running:t('运行中','Running'), stopping:t('停止中…','Stopping…')
+    }[phase];
     byId('live').classList.toggle('online',current.running);
     for (const btn of byId('actions').children) {
       if (btn.dataset.key === 'stop') btn.hidden = !current.running;
-      if (btn.dataset.key === 'start') btn.hidden = current.running;
+      if (btn.dataset.key === 'start') {
+        btn.hidden = current.running;
+        btn.disabled = phase !== 'idle';
+      }
     }
   };
+  renderState = syncState;
   async function refresh() {
     const current = await request('status',{probe:permissions.open});
     if (!permissions.isConnected) return;
@@ -239,7 +252,7 @@ async function load(reuse = false) {
     warning.textContent = mac && (!current.access || !current.screen || current.input === false)
       ? t('需要授权','Access needed') : '';
     const yes = t('已允许','Allowed'), no = t('未允许','Not allowed');
-    state.textContent = [current.running ? t('运行中','Running') : t('未运行','Stopped'),
+    state.textContent = [
       t('麦克风 ','Microphone ') + t(({granted:yes,denied:no,'not-determined':'待授权',restricted:'受限制',unknown:'未知'})[current.mic] || current.mic, current.mic),
       ...(mac && current.input != null ? [t('输入监控 ','Input Monitoring ') + (current.input ? yes : no)] : []),
       ...(mac ? [t('屏幕录制 ','Screen Recording ') + (current.screen ? yes : no),
@@ -263,14 +276,14 @@ async function load(reuse = false) {
         if (result === 'restricted') statusLine.textContent = t('麦克风受系统策略限制，请联系管理员','Microphone restricted by system policy. Contact your administrator.');
         await refresh();
       } catch { statusLine.textContent = message(); }
-      finally { button.disabled = false; }
+      finally { button.disabled = false; if (latest) syncState(latest); }
     };
   }
   const help = element(fields, 'details');
   element(help, 'summary', t('使用与 API','Usage and API'));
   element(help, 'p', t('选择视觉模型，点击启动，确认实控后输入任务。运行记录保存在 runs dir 指定的位置，可能包含屏幕和语音转录。', 'Choose a vision model, start and confirm live control. The runs dir can contain screen history and transcripts.'));
   element(help,'p',t('macOS 首次使用语音时，在权限中点「麦克风」授权。Freefall 遇到鼠标移动时暂停，静止 1.5 秒后重新检查屏幕。点击、拖动、滚动或按键会停止任务。','On macOS, click Microphone under Permissions to allow voice. Freefall pauses during pointer movement and checks the screen after 1.5 seconds idle. Clicking, dragging, scrolling or pressing a key stops the task.'));
-  element(help,'p',t('拖动引擎名称可移动悬浮条。单击麦克风切换语音。画笔、箭头和圆圈用于主屏标注，再点同一工具恢复桌面操作。方框切换预览。红色方块中断任务，× 结束会话。','Drag the engine name to move the bar. Toggle voice with the microphone. Click the active pen, arrow or circle again to return to desktop control. The square toggles preview. Red stops the task. × ends the session.'));
+  element(help,'p',t('拖动引擎名称可移动悬浮条。单击麦克风切换语音。画笔、箭头和圆圈用于主屏标注，再点同一工具恢复桌面操作。方框切换预览。红色方块和 × 都会停止控制。按 Esc 只中断当前任务。','Drag the engine name to move the bar. Toggle voice with the microphone. Click the active pen, arrow or circle again to return to desktop control. The square toggles preview. Stop and × end the session. Esc interrupts only the current task.'));
   element(help, 'p', t('桌面功能使用私有会话，不开放公共控制 API。主应用或 VOS 可使用 Chat Completions、Responses 和 Messages。手动视觉接口为 POST <base_url>/chat/completions，要求支持 image_url。HTTP 语音识别向 endpoint 发送含 file 和 model 的 multipart/form-data。手动填写时使用独立的 Bearer 密钥。', 'Desktop sessions are private. No public control API is exposed. App and VOS models support Chat Completions, Responses and Messages. Manual POST <base_url>/chat/completions requires image_url. HTTP ASR posts multipart/form-data with file and model to endpoint. Use separate Bearer keys for manual configuration.'));
   element(help, 'p', t('切换引擎前先停止会话。Freefall 仅使用本机桌面，要求流式返回，拒绝需要额外确认的操作。外部连接、备用模型、手机和长期记忆仅用于 MiniSkydive。', 'Stop the session before switching. Freefall uses a local desktop and a streaming model. Actions needing further confirmation are denied. External sessions, fallback models, phones and long-term memory apply only to MiniSkydive.'));
   for (const line of [override,shortcuts,escape]) element(help,'p',line);
@@ -320,7 +333,7 @@ async function load(reuse = false) {
           key === 'save' ? t('已保存，重启控制台后生效','Saved. Restart the console to apply.') :
           key === 'stop' ? t('已停止','Stopped') : '';
       } catch { statusLine.textContent = message(); }
-      finally { button.disabled = false; }
+      finally { button.disabled = false; if (latest) syncState(latest); }
     };
   }
   refreshState = refresh;

@@ -20,6 +20,17 @@ const mac = process.platform === 'darwin';
 const exe = join(base, 'runtime', 'MiniSkydive', mac ? 'MiniSkydive' : 'MiniSkydive.exe');
 const panels = new Map();
 let consoleWindow, worker, pending, companion, emergency;
+let phase = 'idle';
+let revision = 0;
+function state() {
+  return { phase, revision, running: phase === 'running' };
+}
+function notify(next) {
+  if (phase === next) return;
+  phase = next;
+  revision++;
+  for (const wc of panels.keys()) if (!wc.isDestroyed()) wc.send('vivi:control-state', state());
+}
 
 export const ownsMini = win => Boolean(win && (isLayer(win) || win === consoleWindow));
 
@@ -52,22 +63,34 @@ export function showMini(bridge, codeDir, locale, providers) {
   }, wc => attachMini(wc, bridge, codeDir, undefined, providers));
 }
 
+let shutdown;
 function stop() {
+  if (phase === 'stopping') return shutdown;
+  const children = [companion,worker].filter(child => child?.pid && child.exitCode === null && child.signalCode === null);
+  notify('stopping');
+  shutdown = Promise.all(children.map(child => new Promise(resolve => child.once('exit', resolve))))
+    .then(() => { notify('idle'); });
   if (emergency) globalShortcut.unregister('Control+Shift+F12');
   emergency = false;
   companion?.kill();
   companion = undefined;
-  consoleWindow?.destroy();
+  const closing = consoleWindow;
+  consoleWindow = undefined;
+  closing?.destroy();
   worker?.kill();
   worker = undefined;
+  return shutdown;
 }
 app.on('before-quit', stop);
 
 async function launch(config, session) {
+  notify('starting');
   delete config.modelProfiles;
   setConsoleLanguage(config.locale || (config.zh ? 'zh' : 'en'));
   const local = !config.websocket && ['auto',mac ? 'macos':'windows'].includes(config.agent.device_target);
-  const native = local && config.interface !== 'vivi' && (mac || config.engine !== 'freefall');
+  const native = local && (mac || config.engine !== 'freefall');
+  const winMini = native && !mac;
+  let peer;
   config.interface = native ? 'native' : 'vivi';
   config.floating = local && !native;
   const nonce = randomUUID();
@@ -99,14 +122,22 @@ async function launch(config, session) {
   if (native) {
     const name = config.engine === 'freefall' ? 'Freefall' : 'MiniSkydive';
     const endpoint = 'ws://' + host + '/v1/session';
-    const environment = { ...env, VIVI_ENDPOINT: endpoint, VIVI_SESSION: nonce };
-    emergency = globalShortcut.register('Control+Shift+F12', stop);
+    const environment = { ...env, VIVI_ENDPOINT: endpoint, VIVI_SESSION: nonce, VIVI_LANG:config.zh ? "zh" : "en" };
+    if (name === 'Freefall') {
+      environment.VIVI_MODEL = config.llm.model;
+      environment.VIVI_DESTINATION = config.destination;
+    }
+    if (mac) emergency = globalShortcut.register('Control+Shift+F12', stop);
+    environment.VIVI_CAPTIONS = config.captions === false ? '0' : '1';
     const binary = mac ? join(base,'runtime',name + '.app','Contents','MacOS',name) : exe;
-    const ui = spawn(binary, mac ? [] : ['--native-mini'], { cwd:directory, env:environment, windowsHide:true, stdio:'ignore' });
+    const ui = spawn(binary, mac ? [] : ['--native-mini'], { cwd:directory, env:environment, windowsHide:true, stdio:winMini ? ['pipe','pipe','ignore'] : 'ignore' });
     companion = ui;
     ui.once('exit', () => { if (companion === ui) stop(); });
     await new Promise((resolve,reject) => { ui.once('spawn',resolve); ui.once('error',reject); });
-    return;
+    if (companion !== ui) return;
+    if (mac) { notify('running'); return; }
+    peer = ui;
+    ui.stdin.on('error', () => ui.kill());
   }
   const win = new BrowserWindow({ width: 860, height: 670, title: config.engine === 'freefall' ? 'Freefall' : 'MiniSkydive',
     ...(local && floatingOptions()),
@@ -139,21 +170,32 @@ async function launch(config, session) {
   }
   win.once('closed', () => {
     for (const key of shortcuts) globalShortcut.unregister(key);
-    consoleWindow = undefined;
-    child.kill();
+    if (consoleWindow === win) {
+      consoleWindow = undefined;
+      stop();
+    }
   });
+  wc.once('render-process-gone', () => { if (consoleWindow === win) stop(); });
   await win.loadURL('http://' + host + '/console');
   if (!win.isDestroyed()) await wc.executeJavaScript('document.documentElement.lang = ' + JSON.stringify(consoleLanguage) + ';\n' + await readFile(join(base, 'locale.js'), 'utf8') + '\n' + await readFile(join(base, 'draw.js'), 'utf8'));
   if (local && !win.isDestroyed()) {
-    await mountBar(win, config, register);
+    await mountBar(win, config, register, peer);
+    if (peer) {
+      createInterface({input:peer.stdout}).on('line', line => {
+        if (!line.startsWith('VIVI ') || wc.isDestroyed()) return;
+        try { wc.send('vivi:paint',{native:JSON.parse(line.slice(5))}); } catch {}
+      });
+    }
   }
+  if (!local && !win.isDestroyed()) await wc.executeJavaScript("document.getElementById('stopBtn')?.addEventListener('click',()=>window.close())");
+  if (worker === child && !win.isDestroyed()) notify('running');
   if (config.shortcuts && !win.isDestroyed()) {
     const previousCount = shortcuts.length;
     register('Alt+Space', () => win.isVisible() ? win.hide() : win.show());
     register('Control+Space', () => { void wc.executeJavaScript('document.getElementById("micBtn").click()'); });
     register('Alt+D', () => {
       win.show();
-      void wc.executeJavaScript('(document.getElementById("pen") || document.getElementById("mini-draw")).click()');
+      void wc.executeJavaScript('(document.getElementById("palette") || document.getElementById("mini-draw")).click()');
     });
     if (shortcuts.length - previousCount < 3) dialog.showErrorBox('MiniSkydive', config.zh
       ? '部分快捷键已被系统占用，请使用控制台按钮。' : 'Some shortcuts are already in use. Use the console buttons.');
@@ -169,7 +211,7 @@ ipcMain.handle('vivi:mini', async (event, action, input) => {
     const actual = mac && input?.probe ? await workerAccess(exe) : {};
     return {
       input:actual.input,
-      running: Boolean(consoleWindow || companion),
+      ...state(),
       screen: !mac || (actual.screen !== false && systemPreferences.getMediaAccessStatus('screen') === 'granted'),
       access: !mac || (actual.access !== false && systemPreferences.isTrustedAccessibilityClient(false)),
       mic: systemPreferences.getMediaAccessStatus('microphone'),
@@ -195,14 +237,14 @@ ipcMain.handle('vivi:mini', async (event, action, input) => {
   input.agent.dry_run = false;
   input.engine ??= 'miniskydive';
   if (!['freefall','miniskydive'].includes(input.engine)) throw new Error('Unsupported engine');
-  if (action === 'start' && (consoleWindow || pending || worker)) return 'busy';
+  if (action === 'start' && (phase !== 'idle' || pending || worker)) return 'busy';
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const temp = file + '.' + randomUUID();
   await writeFile(temp, safeStorage.encryptString(JSON.stringify(input)), { mode: 0o600 });
   await rename(temp, file);
   if (action === 'save') return;
   if (consoleWindow) { consoleWindow.show(); return true; }
-  if (pending || worker) throw new Error('Busy');
+  if (phase !== 'idle' || pending || worker) throw new Error('Busy');
   const freefall = input.engine === 'freefall';
   const windowsTask = freefall && !mac && ['guide','background','dry-run'].includes(input.controlMode);
   if (freefall && !mac) {
@@ -254,7 +296,8 @@ ipcMain.handle('vivi:mini', async (event, action, input) => {
   }
   input.llm.base_url = input.llm.base_url.replace(/\/+$/, '');
   const url = new URL(input.llm.base_url);
-  if (!input.llm.model || !['https:', 'http:'].includes(url.protocol)) throw new Error('Model required');
+  const realtime = !freefall && !vision && ['openai_realtime','gemini_live'].includes(input.llm.dialect);
+  if (!input.llm.model || (!['https:', 'http:'].includes(url.protocol) && !(realtime && url.protocol === 'wss:'))) throw new Error('Model required');
   const zh = input.zh;
   pending = true;
   try {
@@ -274,6 +317,9 @@ ipcMain.handle('vivi:mini', async (event, action, input) => {
         new URL(input.llm.fallback_base_url).origin !== url.origin) throw new Error('Separate fallback key required');
     if (owner.blocked()) throw new Error('enterprise_mode');
     let session;
+    if (mac && freefall) {
+      input.destination = [url.origin, input.llm.model, speech?.label || input.asr.mode].join(' · ');
+    }
     if (freefall && (windowsTask || input.interface !== 'vivi')) {
       const row = { api:'openai-chat-completions', ...(vision || { id:'manual', model:input.llm.model, url:input.llm.base_url, token:input.token }) };
       row.api ||= 'openai-chat-completions';

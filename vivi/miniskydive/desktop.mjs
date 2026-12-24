@@ -8,13 +8,13 @@ export const isLayer = win => Boolean(win && win === layer);
 
 export function floatingOptions() {
   const { x, y, width, height } = screen.getPrimaryDisplay().workArea;
-  const w = Math.min(570, width);
-  return { width:w, height:114, x:x + Math.floor((width-w)/2), y:y+height-140,
+  const w = Math.min(504, width);
+  return { width:w, height:84, x:x + Math.floor((width-w)/2), y:y+height-105,
     show:false, frame:false, transparent:true, resizable:false, hasShadow:false,
     alwaysOnTop:true, skipTaskbar:true, ...(process.platform === 'darwin' && { type:'panel' }) };
 }
 
-export async function mountBar(win, config, register) {
+export async function mountBar(win, config, register, peer) {
   const wc = win.webContents;
   const overlay = new BrowserWindow({
     ...floatingOptions(), ...screen.getPrimaryDisplay().bounds, focusable:false, enableLargerThanScreen:true,
@@ -40,6 +40,11 @@ export async function mountBar(win, config, register) {
   function onCommand(event, key, value) {
     if (event.sender !== wc || event.senderFrame !== wc.mainFrame || overlay.isDestroyed()) return;
     if (key === 'quit') win.close();
+    if (peer?.stdin.writable && ['toggle','interrupt','goal','clear','settings','frame'].includes(key)) {
+      if (key === 'goal' && (typeof value !== 'string' || !value.trim() || value.length > 32768)) return;
+      if (key === 'frame' && !preview) return;
+      peer.stdin.write(JSON.stringify({[key === 'frame' ? 'preview' : key]:key === 'goal' ? value : true}) + '\n');
+    }
     if (key === 'blur' && win.isFocused()) win.blur();
     if (key === 'paint' && value?.constructor === String && value.length < 250000) paint({snapshot:value});
     if (key === 'clear') paint({clear:true});
@@ -84,7 +89,7 @@ export async function mountBar(win, config, register) {
   await overlay.loadFile(join(base,'ink.html'));
   await wc.executeJavaScript('document.head.appendChild(document.createElement("style")).textContent='+JSON.stringify(await readFile(join(base,'bar.css'),'utf8')));
   const name = config.engine === 'freefall' ? 'Freefall' : 'MiniSkydive';
-  await wc.executeJavaScript('window.barInfo=' + JSON.stringify({name,mode:!process.platform.startsWith('win') || name !== 'Freefall' ? 'drive' : config.controlMode || 'drive'}) + ';\n' +
+  await wc.executeJavaScript('window.barInfo=' + JSON.stringify({name,peer:Boolean(peer),mode:!process.platform.startsWith('win') || name !== 'Freefall' ? 'drive' : config.controlMode || 'drive'}) + ';\n' +
     await readFile(join(base,'bar.js'),'utf8'));
   if (win.isDestroyed()) return;
   overlay.showInactive();
