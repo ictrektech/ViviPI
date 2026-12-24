@@ -235,6 +235,9 @@ ipcMain.handle('vivi:mini', async (event, action, input) => {
   }
   if (!['save','start'].includes(action)) throw new Error('Unsupported action');
   input.agent.dry_run = false;
+  input.token ??= '';
+  input.fallback ??= '';
+  input.speech ??= '';
   input.engine ??= 'miniskydive';
   if (!['freefall','miniskydive'].includes(input.engine)) throw new Error('Unsupported engine');
   if (action === 'start' && (phase !== 'idle' || pending || worker)) return 'busy';

@@ -207,6 +207,8 @@ async function load(reuse = false) {
       field(prefs,t('应用名（后台必填）','App name (required in background)'),data,'privateApp');
       field(prefs,t('时间上限（秒）','Time limit (seconds)'),data,'timeLimit',[30,60,120,300].map(n=>({id:String(n),label:String(n)})));
       data.timeLimit ??= '30';
+      data.sharePasswordManagers ??= false;
+      field(prefs,t('允许共享密码管理器窗口（敏感内容）','Share password manager windows (sensitive)'),data,'sharePasswordManagers');
     }
   } else {
     data.interface = 'native';
@@ -282,10 +284,12 @@ async function load(reuse = false) {
   const help = element(fields, 'details');
   element(help, 'summary', t('使用与 API','Usage and API'));
   element(help, 'p', t('选择视觉模型，点击启动，确认实控后输入任务。运行记录保存在 runs dir 指定的位置，可能包含屏幕和语音转录。', 'Choose a vision model, start and confirm live control. The runs dir can contain screen history and transcripts.'));
-  element(help,'p',t('macOS 首次使用语音时，在权限中点「麦克风」授权。Freefall 遇到鼠标移动时暂停，静止 1.5 秒后重新检查屏幕。点击、拖动、滚动或按键会停止任务。','On macOS, click Microphone under Permissions to allow voice. Freefall pauses during pointer movement and checks the screen after 1.5 seconds idle. Clicking, dragging, scrolling or pressing a key stops the task.'));
-  element(help,'p',t('拖动引擎名称可移动悬浮条。单击麦克风切换语音。画笔、箭头和圆圈用于主屏标注，再点同一工具恢复桌面操作。方框切换预览。红色方块和 × 都会停止控制。按 Esc 只中断当前任务。','Drag the engine name to move the bar. Toggle voice with the microphone. Click the active pen, arrow or circle again to return to desktop control. The square toggles preview. Stop and × end the session. Esc interrupts only the current task.'));
+  element(help,'p',t('悬浮条和设置中的停止键都结束会话。Esc 中断当前任务。麦克风切换语音，输入文字按回车发送。','Stop in either view ends control. Esc interrupts the task. Toggle voice with the microphone or type and press Enter.'));
+  element(help,'p',mac
+    ? t('Mac 上点更多打开历史与设置。MiniSkydive 的画笔打开屏幕标注。Freefall 的工具打开命令面板，可设置共享范围、控制模式和按住说话快捷键。','On Mac, use More for history and settings. MiniSkydive has a pen for annotations. Freefall controls open its command panel with sharing scope, modes and push-to-talk settings.')
+    : t('Windows 上点画笔展开标注，点预览查看画面。MiniSkydive 设备选项可调整虚拟光标和画质。Freefall 后台操作要求填写已运行的应用名，例如 notepad。','On Windows, open the pen for annotations and Preview for the screen. MiniSkydive device options include virtual cursor and image quality. Freefall Background needs a running app name such as notepad.'));
   element(help, 'p', t('桌面功能使用私有会话，不开放公共控制 API。主应用或 VOS 可使用 Chat Completions、Responses 和 Messages。手动视觉接口为 POST <base_url>/chat/completions，要求支持 image_url。HTTP 语音识别向 endpoint 发送含 file 和 model 的 multipart/form-data。手动填写时使用独立的 Bearer 密钥。', 'Desktop sessions are private. No public control API is exposed. App and VOS models support Chat Completions, Responses and Messages. Manual POST <base_url>/chat/completions requires image_url. HTTP ASR posts multipart/form-data with file and model to endpoint. Use separate Bearer keys for manual configuration.'));
-  element(help, 'p', t('切换引擎前先停止会话。Freefall 仅使用本机桌面，要求流式返回，拒绝需要额外确认的操作。外部连接、备用模型、手机和长期记忆仅用于 MiniSkydive。', 'Stop the session before switching. Freefall uses a local desktop and a streaming model. Actions needing further confirmation are denied. External sessions, fallback models, phones and long-term memory apply only to MiniSkydive.'));
+  element(help, 'p', t('切换引擎前先停止会话。Freefall 仅使用本机桌面，要求流式返回，无法确认的操作会被拒绝。外部连接、备用模型、手机和长期记忆仅用于 MiniSkydive。', 'Stop the session before switching. Freefall uses a local desktop and a streaming model. Actions are denied when required confirmation is unavailable. External sessions, fallback models, phones and long-term memory apply only to MiniSkydive.'));
   for (const line of [override,shortcuts,escape]) element(help,'p',line);
   for (const [group, title] of Object.entries(titles)) {
     if (freefall && group === 'context') continue;

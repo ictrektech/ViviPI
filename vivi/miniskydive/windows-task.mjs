@@ -20,6 +20,7 @@ export function taskRunner(worker, config, env, nonce) {
     const endpoint = 'ws://127.0.0.1:' + port + '/v1/session';
     const {privateApp,controlMode,zh} = config;
     const args = ['--brain',endpoint,'--mode',controlMode,'--seconds',String(config.timeLimit || 30)];
+    if (config.sharePasswordManagers === true) args.push('--show-password-managers');
     if (privateApp) args.push('--private',privateApp);
     const job = active = spawn(join(import.meta.dirname,'runtime','freefall-windows.exe'),args,{
       env:{ ...env, VIVI_ENDPOINT:endpoint, FREEFALL_OWNER_TOKEN:nonce, FREEFALL_OWNER_BRAIN:endpoint }, windowsHide:true
@@ -39,7 +40,7 @@ export function taskRunner(worker, config, env, nonce) {
       const answer = await dialog.showMessageBox({
         type:'warning', title:'Freefall', defaultId:0, cancelId:0,
         message:zh ? '允许本次任务共享画面和输入内容？' : 'Share screen content and input for this task?',
-        detail:[goal,privateApp || (zh ? '整个主屏幕' : 'Primary display'),config.llm.model,controlMode,
+        detail:[config.sharePasswordManagers === true ? (zh ? '注意：密码管理器窗口也会共享。' : 'Warning: password manager windows will also be shared.') : '',goal,privateApp || (zh ? '整个主屏幕' : 'Primary display'),config.llm.model,controlMode,
           text.slice(13).split('Press Enter')[0]].join('\n'),
         buttons:zh ? ['取消','允许本次任务'] : ['Cancel','Allow once']
       }).catch(() => ({response:0}));

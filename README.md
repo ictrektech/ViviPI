@@ -906,9 +906,7 @@ Mac 版首次从仅支持 DMG 的旧版升级仍需手动安装。之后请从�
 
 Install once from the DMG if your old build only opens installers. On subsequent macOS updates, run from Applications, save your work, choose Check for updates and select Update and restart. After signature and ZIP verification the app quits and reopens. Retry if the update fails. Windows keeps the installer flow.
 
-本机模式启动后，拖动引擎名称可移动悬浮条。确认启动后，提交任务会直接操作电脑。点击麦克风或输入文字发送任务。画笔、箭头、圆圈在主屏上标注，再点一次工具即可恢复点击桌面。方框按钮切换调试预览，红色停止按钮中断任务，× 或 Ctrl+Shift+F12 结束会话。语音和显示快捷键在设置中选开。实控会移动真实指针，不支持后台向其他应用发键。外部服务和 Android 继续使用预览窗口。macOS 未授权时按提示添加当前应用，完全退出并重新打开。公共 API 不变。
 
-Drag the engine name to move the local control bar. Confirm the destination model before launch. Tasks control the desktop immediately. Click the microphone or type a task. Use the pen, arrow and circle on the primary display, then click the active tool again to pass clicks through. The square toggles preview. The red stop button interrupts a task. Use × or Ctrl+Shift+F12 to end the session. Enable optional voice and visibility shortcuts in settings. Live mode moves the actual pointer. Background input into other apps is unavailable. External and Android sessions keep the preview. On macOS, follow the permission prompt to add this app, quit and reopen. Public APIs are unchanged.
 
 Open **Settings → ViviPI → MiniSkydive / Freefall** on the desktop. Existing profiles keep MiniSkydive.
 Choose an engine and a vision model from a configured OpenAI-compatible provider or a signed-in
@@ -926,7 +924,7 @@ rechecks the screen after 1.5 seconds of inactivity, and stops on clicks, draggi
 scrolling or key presses. On macOS it can open installed apps by name, standard home
 folders and HTTPS links. These controls do not change the public API.
 Freefall uses its own planner, safety gate and OS input backend on the current desktop.
-It declines actions requiring additional confirmation. External WebSocket sessions, Android,
+Actions that need confirmation proceed only when supported and approved. External WebSocket sessions, Android,
 fallback vision endpoints and persistent memory are MiniSkydive options. Main controls follow
 the app language. Technical descriptions use Chinese or English. Existing model APIs are unchanged.
 No public desktop-control endpoint is exposed. If a model is missing, check its image input
