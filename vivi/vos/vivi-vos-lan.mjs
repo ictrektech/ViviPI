@@ -1,6 +1,6 @@
 import { createSocket } from 'node:dgram';
 import { networkInterfaces } from 'node:os';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, X509Certificate } from 'node:crypto';
 import { isIPv4 } from 'node:net';
 import { connect } from 'node:tls';
 
@@ -66,15 +66,52 @@ export function discover(duration = 3500) {
 }
 
 // A raw TLS handshake checks the saved certificate before any session or login is used.
-function matchesPin(url, pin) {
+// VOS reissues the server certificate when an interface address changes.
+// Only the device's own TLS CA may authorize a replacement.
+export function validRenewal(data, hostname, rootPem, now = Date.now()) {
+  if (!rootPem) return false;
+  try {
+    const root = new X509Certificate(rootPem);
+    const leaf = new X509Certificate(data);
+    const current = cert => Date.parse(cert.validFrom) <= now && now < Date.parse(cert.validTo);
+    return root.ca && !leaf.ca && current(root) && current(leaf) &&
+      /^CN=ICTREK VOS TLS Root CA \([a-zA-Z0-9_-]+\)$/m.test(root.subject) &&
+      root.checkIssued(root) && root.verify(root.publicKey) &&
+      leaf.checkIssued(root) && leaf.verify(root.publicKey) &&
+      !!leaf.keyUsage?.includes('1.3.6.1.5.5.7.3.1') &&
+      !!(isIPv4(hostname) ? leaf.checkIP(hostname) : leaf.checkHost(hostname, {subject:'never', wildcards:false}));
+  } catch { return false; }
+}
+
+function peerAt(url) {
   return new Promise(resolve => {
-    const socket = connect({host:url.hostname, port:Number(url.port || 443), rejectUnauthorized:false});
-    const finish = ok => { socket.destroy(); resolve(ok); };
-    socket.setTimeout(3000, () => finish(false));
-    socket.once('error', () => finish(false));
-    socket.once('close', () => resolve(false));
-    socket.once('secureConnect', () => finish(socket.getPeerCertificate().fingerprint256?.replaceAll(':','').toLowerCase() === pin));
+    const socket = connect({host:url.hostname, port:Number(url.port || 443), rejectUnauthorized:false,
+      servername:isIPv4(url.hostname) ? undefined : url.hostname});
+    const finish = peer => { socket.destroy(); resolve(peer); };
+    socket.setTimeout(3000, () => finish(null));
+    socket.once('error', () => finish(null));
+    socket.once('close', () => resolve(null));
+    socket.once('secureConnect', () => finish(socket.getPeerCertificate(true)));
   });
+}
+
+function exact(peer, pin) {
+  return !!pin && peer?.fingerprint256?.replaceAll(':','').toLowerCase() === pin;
+}
+
+export async function deviceRoot(host) {
+  if (!host.pin) return;
+  const url = new URL(host.origin);
+  if (url.protocol !== 'https:' || !privateIP(url.hostname)) return;
+  const peer = await peerAt(url);
+  if (!exact(peer, host.pin) || !peer.issuerCertificate?.raw) return;
+  const root = peer.issuerCertificate.raw;
+  if (validRenewal(peer.raw, url.hostname, root)) return new X509Certificate(root).toString();
+}
+
+async function matchesPin(url, pin, root) {
+  const peer = await peerAt(url);
+  return root ? validRenewal(peer?.raw, url.hostname, root) : exact(peer, pin);
 }
 
 export async function relocation(host, devices, verify = matchesPin) {
@@ -88,14 +125,14 @@ export async function relocation(host, devices, verify = matchesPin) {
     if (!privateIP(address)) return;
     const target = new URL(url);
     target.hostname = address;
-    if (await verify(target, host.pin)) return { lanDevice:device, origin:target.origin };
+    if (await verify(target, host.pin, host.tlsRoot)) return { lanDevice:device, origin:target.origin };
   }));
   const valid = verified.filter(Boolean);
   if (!valid.length) return { conflict:true };
   if (valid.length === 1) return valid[0];
 }
 
-export function lanMonitor({load, commit, allowed, onMove}) {
+export function lanMonitor({load, commit, allowed, onMove, onEnroll}) {
   let pending, last = 0, devices = [];
   const conflicts = new Set();
   function candidates() {
@@ -110,6 +147,15 @@ export function lanMonitor({load, commit, allowed, onMove}) {
     if (!allowed()) return [];
     const hosts = await load();
     for (const host of hosts) {
+      if (host.pin && !host.tlsRoot && allowed()) {
+        const tlsRoot = await deviceRoot(host);
+        if (tlsRoot && allowed()) {
+          const saved = await commit(items => items.map(item => item.id === host.id && item.pin === host.pin &&
+            item.origin === host.origin && !item.tlsRoot ? {...item, tlsRoot} : item));
+          const enrolled = saved.find(item => item.id === host.id && item.pin === host.pin && item.tlsRoot === tlsRoot);
+          if (enrolled && allowed()) onEnroll(enrolled);
+        }
+      }
       const move = await relocation(host, devices);
       if (!allowed()) return [];
       if (move?.conflict) { conflicts.add(host.id); continue; }

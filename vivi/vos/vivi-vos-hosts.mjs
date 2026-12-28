@@ -1,4 +1,4 @@
-import { lanMonitor } from './vivi-vos-lan.mjs';
+import { lanMonitor, validRenewal, deviceRoot } from './vivi-vos-lan.mjs';
 import { download, latest, newer, stageMacUpdate } from './vivi-vos-update.mjs';
 import { createRequire } from 'node:module';
 import { checkHttp, checkSsh, connectionOptions, sshSessions } from './vivi-vos-ports.mjs';
@@ -137,17 +137,23 @@ function publicHosts(hosts) {
   });
 }
 
+// Already-open views must also recognize renewals after a legacy pin is enrolled.
+const enrolledRoots = new Map();
 function configureCertificates(partition, host) {
+  const key = host.id + ':' + host.pin;
+  if (host.tlsRoot) enrolledRoots.set(key, host.tlsRoot);
   const hostname = new URL(host.origin).hostname;
   partition.setCertificateVerifyProc(host.pin ? (request, callback) => {
     if (request.hostname !== hostname) return callback(-3);
     const certificate = request.certificate?.data;
-    callback(typeof certificate === 'string' && certFingerprint(certificate) === host.pin ? 0 : -2);
+    const root = enrolledRoots.get(key);
+    callback(typeof certificate === 'string' && (root ? validRenewal(certificate, hostname, root)
+      : certFingerprint(certificate) === host.pin) ? 0 : -2);
   } : null);
 }
 
 // Probe without cookies or credentials. Never accept a failed chain in this session.
-async function verifyHost(host) {
+async function verifyHost(host, editing, passwordEntered) {
   const probe = session.fromPartition('vivi-probe-' + randomUUID(), { cache: false });
   const hostname = new URL(host.origin).hostname;
   let observed;
@@ -158,15 +164,20 @@ async function verifyHost(host) {
       pin: certFingerprint(cert.data), result: request.verificationResult,
       from: cert.validStart * 1000, to: cert.validExpiry * 1000,
     };
-    callback(host.pin ? (observed.pin === host.pin ? 0 : -2) : -3);
+    observed.renewed = validRenewal(cert.data, hostname, host.tlsRoot);
+    callback(host.pin ? ((host.tlsRoot ? observed.renewed : observed.pin === host.pin) ? 0 : -2) : -3);
   });
   try {
     await vosRequest(probe.fetch.bind(probe), host.origin, '/ping', { expectJson: false });
     return host.pin || (host.lanDevice ? observed?.pin : undefined) || '';
   } catch (error) {
     if (!observed) throw error;
-    if (host.pin && host.pin !== observed.pin) throw new Error('VOS_PIN_MISMATCH');
-    if (host.pin || !['net::ERR_CERT_AUTHORITY_INVALID', 'net::ERR_CERT_COMMON_NAME_INVALID'].includes(observed.result)
+    if (host.pin) {
+      if ((host.tlsRoot ? observed.renewed : observed.pin === host.pin)) throw error;
+      if (!editing) throw new Error('VOS_PIN_MISMATCH');
+      if (!passwordEntered) throw new Error('VOS_PIN_REENTER_PASSWORD');
+    }
+    if (!['net::ERR_CERT_AUTHORITY_INVALID', 'net::ERR_CERT_COMMON_NAME_INVALID'].includes(observed.result) && !(host.pin && observed.result === 'net::OK')
         || !(observed.from <= Date.now() && Date.now() < observed.to)) throw error;
   } finally {
     probe.setCertificateVerifyProc(null);
@@ -177,7 +188,7 @@ async function verifyHost(host) {
   const choice = await dialog.showMessageBox(manager.owner, {
     type: 'warning', defaultId: 0, cancelId: 0, noLink: true,
     buttons: zh ? ['取消', '信任并连接'] : ['Cancel', 'Trust and connect'],
-    message: zh ? '信任这台 VOS 主机的证书？' : 'Trust this VOS certificate?',
+    message: host.pin ? (zh ? 'VOS 证书已更换，请核对新指纹' : 'VOS certificate changed. Verify the new fingerprint.') : zh ? '信任这台 VOS 主机的证书？' : 'Trust this VOS certificate?',
     detail: host.origin + '\n\nSHA-256\n' + fingerprint + '\n\n' + (zh
       ? '系统无法验证此证书。请向管理员核对指纹，确认一致后再发送登录信息。'
       : 'The system cannot verify this certificate. Check the fingerprint with your administrator before sending credentials.'),
@@ -265,6 +276,7 @@ const sidebarRequests = new WeakMap();
 const networkAllowed = () => true;
 const lan = lanMonitor({
   load: loadHosts, commit: changeHosts, allowed: networkAllowed,
+  onEnroll: hostSession,
   async onMove(host) {
     contexts.delete(host.id);
     ssh?.disconnect(host.id);
@@ -429,7 +441,10 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
         throw new Error('VOS_PIN_REENTER_PASSWORD');
       }
       if (!updated.password) throw new Error('VOS_LOGIN_REQUIRED');
-      updated.pin = await verifyHost(updated);
+      if (existing?.pin === updated.pin) updated.tlsRoot = existing?.tlsRoot;
+      const verified = await verifyHost(updated, !!pin && pin === existing?.pin, !!password);
+      if (verified !== updated.pin) delete updated.tlsRoot;
+      updated.pin = verified;
       if (existing?.savedSsh && existing.sshPort === updated.sshPort && existing.sshUser === updated.sshUser && existing.pin === updated.pin) {
         updated.savedSsh = existing.savedSsh;
       }
@@ -441,10 +456,12 @@ ipcMain.handle('vivi:vos-hosts', async (event, command, data = {}) => {
         await validation.closeAllConnections();
         await validation.clearStorageData();
       }
+      updated.tlsRoot ??= await deviceRoot(updated);
       return [...items.filter((item) => item.id !== updated.id), updated];
     });
     if (previous && previous.pin !== updated.pin) {
       for (const [key, win] of instances) if (key.startsWith(previous.id + ':')) win.destroy();
+      for (const pane of sidebarViews.values()) if (pane.id === previous.id) pane.close();
       const old = hostSession(previous);
       await old.closeAllConnections();
       await old.clearStorageData();

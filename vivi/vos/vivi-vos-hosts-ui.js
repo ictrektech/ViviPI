@@ -51,7 +51,7 @@ function friendlyError(error) {
   if (message.includes('VOS_LOGIN_REQUIRED')) return t('Enter your VOS password.', '请填写 VOS 密码。');
   if (message.includes('VOS_PORT_INVALID')) return t('Use a port between 1 and 65535.', '端口范围为 1 到 65535。');
   if (message.includes('VOS_SSH_FAILED')) return t('SSH unavailable or cancelled. Check the port, account and key.', 'SSH 未连接或已取消，请核对端口、账号和凭据。');
-  if (message.includes('VOS_PIN_REENTER_PASSWORD')) return t('Re-enter the password after changing the fingerprint.', '更新指纹后，请重新输入密码。');
+  if (message.includes('VOS_PIN_REENTER_PASSWORD')) return t('Certificate changed. Re-enter your password and verify the new fingerprint.', '证书已变更，请重新输入密码并核对新指纹。');
   if (/VOS_PIN_MISMATCH|ERR_INSECURE_RESPONSE|ERR_CERT_INVALID/.test(message)) {
     return t('Certificate mismatch. Verify the new fingerprint with your administrator before editing this host.',
       '主机证书不匹配，已阻止连接。请向管理员核实新指纹后再编辑主机。');
