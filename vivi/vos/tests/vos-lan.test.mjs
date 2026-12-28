@@ -59,3 +59,34 @@ test('VOS renewal requires the original device CA, server usage, address and val
     assert.equal(validRenewal(leaf, ip, undefined), false);
   }
 });
+
+test('switching sidebar accounts requires new credentials and verifies the web identity', async () => {
+  const { vosAccount, sidebarSignIn } = await import('../vivi-vos-client.mjs');
+  const { runInNewContext } = await import('node:vm');
+  const origin = 'https://lab.test:1180';
+  const saved = { id:'device', origin, username:'alice', password:'sealed' };
+  assert.throws(() => vosAccount([saved], origin, 'bob', '', saved.id));
+  assert.throws(() => vosAccount([saved], origin, 'bob', 'new', 'missing'));
+  assert.throws(() => vosAccount([saved], 'https://other.test', 'bob', 'new', saved.id));
+  assert.equal(vosAccount([saved], origin, 'bob', 'new', saved.id), saved);
+  const script = sidebarSignIn(origin, 'bob', {access_token:'session', password:'sealed'});
+  assert.ok(!script.includes('sealed'));
+  const window = {};
+  const location = {origin, pathname:'/', search:'', hash:'#/auth/login'};
+  const userInfo = {username:'alice'};
+  const stores = new Map([
+    ['core-access', {setTokenSet(token) { assert.equal(token, 'session'); }}],
+    ['core-user', {userInfo}],
+  ]);
+  const globals = {$pinia:{_s:stores}, $router:{isReady() {}, replace() { location.hash = '#/dashboard'; }}};
+  const document = {querySelector:() => ({__vue_app__:{config:{globalProperties:globals}}})};
+  const run = () => runInNewContext(script, {window, top:window, document, location, setTimeout:fn => fn()});
+  assert.equal(await run(), false);
+  location.hash = '#/auth/login';
+  userInfo.username = 'bob';
+  assert.equal(await run(), true);
+  location.hash = '#/auth/login';
+  location.origin = 'https://other.test';
+  assert.equal(await run(), false);
+  assert.equal(location.hash, '#/auth/login');
+});

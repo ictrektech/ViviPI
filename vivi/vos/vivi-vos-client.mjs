@@ -69,3 +69,39 @@ export function vosOAuthRequest(request, kind) {
   });
   throw new Error('Invalid VOS OAuth operation.');
 }
+
+// Run only in the verified VOS top frame. Let VOS manage its encrypted
+// storage, route permissions and token refresh. Never embed a saved password.
+export function sidebarSignIn(origin, username, { access_token, refresh_token, expires_in }) {
+  if (!access_token || !username) throw new Error('VOS_LOGIN_REQUIRED');
+  const args = JSON.stringify([origin, username, access_token, refresh_token, expires_in]);
+  return `(async ([origin, username, token, refresh, expires]) => {
+    const loginPage = () => window === top && location.origin === origin &&
+      location.pathname === '/' && !location.search && /^#\\/auth\\/login(?:[?]|$)/.test(location.hash);
+    for (let i = 0; i < 160; i++) {
+      const globals = document.querySelector('#app')?.__vue_app__?.config.globalProperties;
+      const stores = globals?.$pinia?._s;
+      const access = stores?.get('core-access');
+      if (loginPage() && access?.setTokenSet && globals.$router) {
+        await globals.$router.isReady();
+        if (!loginPage()) return false;
+        access.setTokenSet(token, refresh, expires);
+        await globals.$router.replace('/');
+        return location.origin === origin && !location.hash.startsWith('#/auth/') &&
+          stores.get('core-user')?.userInfo?.username === username;
+      }
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    return false;
+  })(${args})`;
+}
+
+export function vosAccount(items, origin, username, password, editId) {
+  const match = items.find(h => h.origin === origin && h.username === username);
+  const existing = editId ? items.find(h => h.id === editId) : match;
+  if (editId && (!existing || existing.origin !== origin || (match && match !== existing))) {
+    throw new Error('Enter valid VOS credentials.');
+  }
+  if (!password && existing?.username !== username) throw new Error('VOS_LOGIN_REQUIRED');
+  return existing;
+}

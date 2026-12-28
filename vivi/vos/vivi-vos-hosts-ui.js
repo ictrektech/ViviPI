@@ -11,7 +11,7 @@ function translatePanel() {
   for (const [id, en, zh] of [
     ['title', 'VOS hosts', 'VOS 主机'], ['add-title', 'Add or update a host', '添加或更新主机'],
     ['address-label', 'IP address or HTTPS URL', 'IP 地址或 HTTPS URL'], ['name-label', 'Name', '名称'],
-    ['user-label', 'VOS username', 'VOS 用户名'], ['password-label', 'VOS password', 'VOS 密码'],
+    ['user-label', 'VOS username for sidebar sign-in', 'VOS 用户名（侧栏自动登录）'], ['password-label', 'VOS password', 'VOS 密码'],
     ['web-label', 'HTTPS port for VOS and models', 'VOS 网页与模型端口（HTTPS）'],
     ['port-help','Use 1180 or its external mapping. SSH and internal HTTP are optional.', '默认 1180，远程填映射到 1180 的外部端口。无需开放 SSH 或内部 HTTP。'],
     ['ports-label','Optional diagnostics', '可选诊断端口'],
@@ -96,14 +96,19 @@ function modelName(model) {
 }
 
 async function refresh(host, refreshModels = false) {
-  try { status.set(host.id, await request('probe', { id: host.id, refreshModels: refreshModels === true })); }
-  catch (error) { status.set(host.id, { error: friendlyError(error) }); }
+  let result;
+  try { result = await request('probe', { id: host.id, refreshModels: refreshModels === true }); }
+  catch (error) { result = { error: friendlyError(error) }; }
+  if (!hosts.some(entry => entry.id === host.id && entry.username === host.username)) return;
+  status.set(host.id, result);
   render();
 }
 
 async function followTask(host, app, taskId) {
-  for (let i = 0; i < 60 && hosts.some((entry) => entry.id === host.id); i++) {
+  const current = () => hosts.some(entry => entry.id === host.id && entry.username === host.username);
+  for (let i = 0; i < 60 && current(); i++) {
     const task = await request('task', { id: host.id, taskId });
+    if (!current()) return;
     const progress = [itemName(app), task.status, task.stage, task.error].filter(Boolean).join(' · ');
     tasks.set(host.id, progress);
     if (byId('operations').open) byId('operation-status').textContent = progress;
@@ -418,7 +423,7 @@ function render() {
         form.elements.webPort.value = new URL(host.origin).port || '443';
         form.elements.webPort.readOnly = true;
         form.elements.origin.readOnly = true;
-        form.elements.username.readOnly = true;
+        form.dataset.editId = host.id;
         byId('cancel-edit').hidden = false;
         showEditor();
       }),
@@ -534,7 +539,7 @@ function resetForm() {
   form.elements.webPort.placeholder = '1180';
   form.elements.webPort.readOnly = false;
   form.elements.origin.readOnly = false;
-  form.elements.username.readOnly = false;
+  delete form.dataset.editId;
   byId('cancel-edit').hidden = true;
 }
 
@@ -544,6 +549,16 @@ form.elements.origin.addEventListener('input', () => {
 filter.addEventListener('input', render);
 byId('cancel-edit').textContent = t('Cancel', '取消');
 byId('cancel-edit').addEventListener('click', resetForm);
+form.elements.username.addEventListener('input', () => {
+  const saved = hosts.find(host => host.id === form.dataset.editId);
+  if (!saved) return;
+  const changed = saved.username !== form.elements.username.value.trim();
+  const password = form.elements.password;
+  password.value = '';
+  password.required = changed || !saved.username || saved.hasLogin === false;
+  password.placeholder = password.required ? t('Enter this account’s password','请输入该账号的密码')
+    : t('Keep saved password','留空保留已保存的密码');
+});
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   if (save.disabled) return;
@@ -557,9 +572,12 @@ form.addEventListener('submit', async (event) => {
   byId('form-status').textContent = t('Connecting…', '连接中…');
   try {
     const {sshSecret, sshAuth, remember, ...data} = Object.fromEntries(new FormData(form));
+    data.editId = form.dataset.editId;
     form.elements.sshSecret.value = '';
     form.elements.password.value = '';
     hosts = await request('save', data);
+    status.delete(data.editId);
+    tasks.delete(data.editId);
     resetForm();
     void findNearby();
     filter.value = '';
