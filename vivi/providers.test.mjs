@@ -18,14 +18,18 @@ test('duplicate names, offline recovery, changed port and deletion preserve unre
   const bridge={origin:'http://127.0.0.1:1234',key:'test'};
   const models=[{api:'openai-chat-completions',id:'auto',vision:true}];
   const a={id:randomUUID(),name:'VOS',models},b={...a,id:randomUUID()};
-  await syncCatalog(host,bridge,[a,b]);
+  const snapshots = [];
+  await syncCatalog(host,bridge,[a,b], () => snapshots.push(providers.map(p => p.enabled)));
+  assert.deepEqual(snapshots, [[true, true, true]]);
   assert.equal(providers.length,3);
   assert.notEqual(providers[1].baseUrl,providers[2].baseUrl);
   const id=providers[2].id;
   await syncCatalog(host,bridge,[{...b,models:null}]);
   assert.equal(providers.length,2);
   assert.equal(providers[1].enabled,false);
-  await syncCatalog(host,{...bridge,origin:'http://127.0.0.1:4321'},[b]);
+  await syncCatalog(host,{...bridge,origin:'http://127.0.0.1:4321'},[b],
+    () => snapshots.push(providers.map(p => p.enabled)));
+  assert.deepEqual(snapshots.at(-1), [true, true]);
   assert.equal(providers[1].id,id);
   assert.equal(providers[1].enabled,true);
   assert.match(providers[1].baseUrl,/:4321/);

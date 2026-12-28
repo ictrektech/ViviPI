@@ -283,6 +283,7 @@ const lan = lanMonitor({
     await hostSession(host).closeAllConnections();
     try { await platformToken(host); } catch { /* The next request can retry after startup. */ }
     refreshSkills();
+    void refreshCatalog();
     for (const [key, win] of instances) {
       if (key.startsWith(host.id + ':') && !win.isDestroyed()) reconnectWindow.get(win)?.(host);
     }
@@ -673,7 +674,7 @@ let currentHost, controlAccounts;
 export function setControlAccounts(accounts, codex) {
   controlAccounts = { listModels:id=>accounts.listModels(id), resolveAuth:id=>accounts.resolveAuth(id), codex };
 }
-let queue = Promise.resolve();
+let notifyCatalog, queue = Promise.resolve();
 function refreshCatalog() {
   asrBridge?.invalidateModels();
   const host = currentHost;
@@ -684,12 +685,15 @@ function refreshCatalog() {
     });
     if (!response.ok) throw new Error('Catalog unavailable');
     const {data} = await response.json();
-    if (host === currentHost) await syncCatalog(host,asrBridge,data);
+    if (host === currentHost) await syncCatalog(host, asrBridge, data, () => {
+      if (host === currentHost) notifyCatalog?.();
+    });
   }).catch(() => console.warn('ViviPI could not refresh VOS models'));
   return queue;
 }
 let initializing;
-export async function start(host) {
+export async function start(host, onCatalogChanged) {
+  notifyCatalog = onCatalogChanged;
   currentHost = host;
   initializing ??= configureVosAsr().catch(error => { initializing = undefined; throw error; });
   await initializing;

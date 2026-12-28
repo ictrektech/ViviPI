@@ -557,6 +557,7 @@ export const IPC = {
     agentQueueChanged: "pi-desktop/agent/event/queueChanged",
     hostStatus: "pi-desktop/app/event/hostStatus",
     toast: "pi-desktop/app/event/toast",
+    vosProvidersChanged: "pi-desktop/provider/event/vosChanged",
     providerContextChanged: "pi-desktop/provider/event/contextChanged",
     /**
      * The first plaintext hop to an endpoint the user typed, sent once and only

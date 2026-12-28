@@ -12,7 +12,7 @@ interface DesktopIM {
 }
 interface Desktop {
   setControlAccounts(accounts: import("./oauth").VendorOAuth, codex: typeof import("./live-voice/auth-resolver").resolveCodexRequestAuth): void;
-  start(host: HostProcess): Promise<void>;
+  start(host: HostProcess, onCatalogChanged: () => void): Promise<void>;
   checkUpdates(locale: string): Promise<void>;
   setLocale(locale: string): void;
   showVosHosts(): Promise<void>;

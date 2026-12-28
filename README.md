@@ -8,7 +8,8 @@ require VOS. The original project documentation follows the ViviPI notes.
 - In Settings → ViviPI → VOS hosts, enter a LAN IP, HTTPS port (default 1180)
   and VOS credentials. Verify the certificate fingerprint with the administrator.
   Connect each account separately. Refresh the host and return to the main
-  window to see available models. The picker shows the model or alias above
+  window to see available models. The picker updates after startup, host refresh
+  and verified address changes without restarting ViviPI. The picker shows the model or alias above
   the full route. Long routes and source names wrap. Search and selection
   retain the full model ID. Use the exact host and model, including
   Auto when the scheduler advertises it. Removing a host disconnects its SSH

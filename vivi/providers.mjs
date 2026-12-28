@@ -5,7 +5,7 @@ const styles = new Map([
 ]);
 const managed = /^http:\/\/127\.0\.0\.1:\d+\/_vivicode\/scheduler\/([a-f0-9-]{36})\/v1$/;
 
-export async function syncCatalog(host, bridge, catalog) {
+export async function syncCatalog(host, bridge, catalog, onCatalogChanged) {
   const { providers } = await host.call('providers.list', { includeDisabled: true });
   const previous = new Map(providers.filter(p => managed.test(p.baseUrl) && p.vendorKey.startsWith('vivipi-')).map(p => [p.vendorKey, p]));
   for (const row of catalog) {
@@ -37,6 +37,7 @@ export async function syncCatalog(host, bridge, catalog) {
     }
   }
   for (const p of previous.values()) await host.call('providers.delete',{id:p.id});
+  onCatalogChanged?.();
 }
 
 export async function miniProviders(host, accounts, selection) {

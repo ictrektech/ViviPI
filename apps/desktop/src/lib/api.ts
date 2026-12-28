@@ -2173,6 +2173,10 @@ export const api = {
       listener(payload as { host: string }),
     );
   },
+  onVosProvidersChanged: (listener: () => void) => {
+    if (!window.piDesktop?.on) return () => undefined;
+    return window.piDesktop.on(IPC.event.vosProvidersChanged, listener);
+  },
   onHostStatus: (listener: (status: HostStatusEvent) => void) => {
     if (!window.piDesktop?.on) return () => undefined;
     return window.piDesktop.on(IPC.event.hostStatus, (payload) =>

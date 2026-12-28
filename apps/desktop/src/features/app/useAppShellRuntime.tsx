@@ -70,6 +70,19 @@ export function useAppShellRuntime() {
   const platform = window.piDesktop?.platform ?? "darwin";
   const bootstrap = useAppStore((s) => s.bootstrap);
   const ready = useAppStore((s) => s.ready);
+  useEffect(() => {
+    if (!ready) return;
+    // The bootstrap snapshot can predate the first VOS sync. Subscribe before
+    // reading back so a later commit always supersedes that snapshot.
+    const refresh = () => {
+      void useAppStore.getState().refreshProviders().catch(() => {
+        console.warn("Could not reload VOS providers");
+      });
+    };
+    const unsubscribe = api.onVosProvidersChanged(refresh);
+    refresh();
+    return unsubscribe;
+  }, [ready]);
   const page = useAppStore((s) => s.page);
   const settingsOpen = useAppStore((s) => s.settingsOpen);
   const activeSessionId = useAppStore((s) => s.activeSessionId);
