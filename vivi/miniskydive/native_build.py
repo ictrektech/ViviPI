@@ -109,6 +109,7 @@ def mac_app(repo, name, out, tmp):
     (adapt_mini if name == "MiniSkydive" else adapt_freefall)(source / "Sources")
     frontend = source / "Sources" / (name + "App")
     shutil.copy2(Path(__file__).with_name("ViviControl.swift"), frontend)
+    shutil.copy2(Path(__file__).with_name("SessionTools.swift"), frontend)
     if name == "Freefall":
         shutil.copy2(Path(__file__).with_name("FreefallControl.swift"), frontend)
     swift = ["swift", "build", "-c", "release"]

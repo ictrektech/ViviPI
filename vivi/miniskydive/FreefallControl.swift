@@ -19,7 +19,8 @@ struct FreefallControl: View {
             },
             submit: { state.ask(state.draft) }, interrupt: { state.stop() },
             tools: { open("controls") }, history: { open("history") }, settings: { open("settings") },
-            finish: { state.stop(); NSApp.terminate(nil) })
+            finish: { state.stop(); NSApp.terminate(nil) },
+            liveAction: { state.setLive(!state.live) })
             .padding(10)
     }
 
