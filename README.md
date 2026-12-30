@@ -1013,3 +1013,9 @@ Choose models per engine under Settings → MiniSkydive / Freefall and start. Gr
 ## ViviBot
 
 Select **ViviBot** in the sidebar to chat in the main pane. Choose the host to use its configured agent, OpenBot for its service, or Token Mesh for direct chat. In Token Mesh settings sign in with Console to create a key or import an existing key, load chat models, select one and save. Calls may incur charges. For shared NAS access, pair the device with ViviBot on VOS and choose its configured connection. Quoting the current conversation inserts rendered text into the draft. Review it before sending. This integration adds no public host API.
+
+### ViviBot · OpenBot
+
+Without a NAS, choose OpenBot in ViviBot settings. Enter the service URL, organization ID and a key created under OpenBot Settings → API keys. Select **Load OpenBot conversations**, pick a conversation and save. Saving replaces local chat history. Console opens the separate list of linked devices. Messages are never automatically rerouted.
+
+没有 NAS 时，在 ViviBot 中选择 OpenBot，填写服务地址、组织 ID 和 OpenBot 设置里创建的 API Key。点击「加载 OpenBot 对话」，选择对话后保存。保存会替换本地对话记录。Console 入口单独查看绑定设备，消息不会自动转发。
