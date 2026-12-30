@@ -1058,3 +1058,5 @@ Sync connection to Console shares the label, provider and MCP address where appl
 
 ### ViviBot local inbox
 In ViviBot select ViviPI and ask “check my Gmail” or “check my Outlook”. Mail lists up to five recent inbox headers per connected account locally, without a model or OpenBot. These headers appear in local chat history. Offline results are flagged instead of showing cached messages as new. For general chat, enable a provider and model in Settings and refresh the model list. No public API changes.
+
+In desktop ViviBot → Apps → Connectors → Public tools, choose Microsoft Learn, DeepWiki, Context7, Cloudflare Docs or grep.app. Check the HTTPS address, verify, then preview tools and confirm your query. No OpenBot account or token is required. Only these exact public URLs can use synthetic proxy DNS without a token. Custom servers still require a public address. Removing a local connection stops further calls through it. The public API is unchanged.
