@@ -834,3 +834,5 @@ PI-Desktop 使用 **GNU Lesser General Public License v3.0**。
 
 ### ViviBot 本机邮箱
 在 ViviBot 选择 ViviPI，输入“看一下我gmail邮箱有什么新的东西”或“查看 Outlook 最新邮件”。每个已连接账户最多列出最近五封邮件的日期、发件人和主题，记录在本地对话中。查询不调用模型或 OpenBot，离线时会提示刷新失败。普通对话需要在设置中启用提供方和模型，再刷新模型列表。公共 API 不变。
+
+在桌面版 ViviBot → 应用 → 连接器 → 免登录工具，选择 Microsoft Learn、DeepWiki、Context7、Cloudflare Docs 或 grep.app。核对 HTTPS 地址并验证，预览工具后确认要发送的查询。无需 OpenBot 账户或令牌。仅这五个固定地址在不带令牌时允许使用代理合成的地址。自定义服务器仍需公网地址。断开本机连接后无法再通过该连接调用。公共 API 不变。
