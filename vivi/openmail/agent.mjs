@@ -1,3 +1,4 @@
+import {hubActions} from './hub.mjs'
 import {randomUUID} from 'node:crypto'
 import {reimbursement} from './archive.mjs'
 let files=[]
@@ -61,7 +62,14 @@ function address(value) {
   return {address:value}
 }
 async function execute({action,args=[]},api) {
-  if(action==='help')return actions
+  if(action==='help')return [...new Set([...actions,...hubActions])]
+  if(hubActions.includes(action) && (args?.[0]?.sourceId !== undefined || !actions.includes(action))){
+    if(!Array.isArray(args)||args.length>1)throw Error('invalid_request')
+    const [input={}]=args
+    if(await confirm({phase:'approval',detail:action+'\n'+JSON.stringify(input,null,2)})!==true)
+      return {status:'cancelled'}
+    return api.workspace(action,input)
+  }
   if(!actions.includes(action))throw Error('unsupported')
   if(!Array.isArray(args))throw Error('invalid_request')
   const [input={}]=args

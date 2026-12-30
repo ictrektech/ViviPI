@@ -52,7 +52,7 @@ async function offerImport() {
     } catch {note.textContent=empty}
   }
   try {
-    const accounts=await ipcRenderer.invoke('calendar:accounts')
+    const accounts=await ipcRenderer.invoke('calendar:sources')
     if(!accounts.length) {
       account.hidden=calendar.hidden=true
       note.textContent=zh?'请先登录邮箱。':'Sign in to Mail first.'
@@ -61,7 +61,7 @@ async function offerImport() {
       save.disabled=false
       return
     }
-    for(const email of accounts)account.add(new Option(email,email))
+    for(const s of accounts)account.add(new Option(s.id==='local'?(zh?'本地':'Local'):s.label,s.id))
     await account.onchange()
   } catch {note.textContent=empty}
   save.onclick=async()=>{
@@ -91,7 +91,7 @@ window.addEventListener('message',e=>{
 })
 window.addEventListener('vivi-language',()=>{if(importDialog?.open)void offerImport()})
 const resumeImport=()=>{
-  if(sessionStorage.getItem(taskKey)&&!location.pathname.endsWith('/login')&&!importDialog?.open)void offerImport()
+  if(sessionStorage.getItem(taskKey)&&!importDialog?.open)void offerImport()
 }
 useRouter().afterEach(()=>setTimeout(resumeImport,200))
 window.viviMailReady=true
