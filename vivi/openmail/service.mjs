@@ -4,7 +4,7 @@ import {googleConfig,googleLogin} from './oauth.mjs'
 import {createHub} from './hub.mjs'
 // One Nitro listener per desktop profile or VOS tenant. Only its host can reach it.
 import {createServer} from 'node:http'
-import {createHash,randomBytes} from 'node:crypto'
+import {createHash,createHmac,randomBytes} from 'node:crypto'
 import {readFileSync,writeFileSync,renameSync} from 'node:fs'
 import {dispatch, review} from './agent.mjs'
 const parent=process.parentPort
@@ -73,6 +73,13 @@ const server=createServer(async(req,res)=>{
       if(name==='google:start'&&parent)value=await google.start()
       else if(name==='google:status')value=parent?google.status():'disabled'
       else if(name==='workspace')value=await hub.run(args[0],args[1],true)
+      else if(name==='bot:accounts'&&parent){
+        const accounts=(await api('_auth/session')).user?.mailboxes||[]
+        value=accounts.map(({email,viviProvider})=>({
+          id:createHmac('sha256',process.env.NUXT_APP_SECRET).update('bot-mail:'+email).digest('hex'),
+          label:email,provider:viviProvider==='google'?'gmail':viviProvider==='microsoft'?'outlook':null
+        }))
+      }
       else if(name==='calendar:accounts')value=(await api('_auth/session')).user?.mailboxes?.map(a=>a.email)||[]
       else if(name==='calendar:sources')value=(await hub.run('sources:list')).filter(s=>s.calendar!==false)
       else if(name==='calendar:targets')value=await hub.run('calendars:list',{sourceId:args[0]})

@@ -71,6 +71,7 @@ mark = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width
 icon = 'data:image/svg+xml;base64,' + base64.b64encode(mark).decode('ascii')
 for field in ('logo', 'favicon'):
     patch('app/app.config.ts', f"{field}: '',", f"{field}: '{icon}',")
+patch('server/utils/account.ts','protocol: item.incoming.protocol }','protocol: item.incoming.protocol, viviProvider: item.oauth?.provider }')
 patch('server/utils/account.ts','import { createError, isNuxtError','import { getRequestHeader, createError, isNuxtError')
 patch('server/utils/account.ts','  const account = session.secure?.account', '''  const selected = getRequestHeader(event,'x-vivi-sender')
   if (selected?.startsWith('dav%3A')) {
