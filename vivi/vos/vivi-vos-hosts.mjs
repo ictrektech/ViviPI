@@ -60,6 +60,7 @@ async function approveSkill(host, id, operation) {
 
 let agentSkills;
 let mailModule;
+let botModule;
 let mailLocale = app.getLocale();
 async function loadMail() {
   const directory = path.resolve(moduleDir,'../openmail');
@@ -319,6 +320,12 @@ export async function vosSidebar(owner, input, language, manual = false) {
     return;
   }
   if (!networkAllowed()) throw new Error('Network access is disabled');
+  if (op === 'vivibot') {
+    const root = path.dirname(moduleDir);
+    botModule ??= await import(pathToFileURL(path.join(root, 'vivibot', 'main.mjs')).href);
+    const { botTurn } = await import('../im/main.mjs');
+    return botModule.openBot(owner, language, networkAllowed, botTurn);
+  }
   if (op === 'list') {
     monitorLan();
     return (await loadHosts()).map(host => ({

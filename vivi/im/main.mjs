@@ -100,3 +100,11 @@ export async function requestIM(win, command, input, zh) {
   try { return await request(win, command, input ?? {}, zh); }
   catch { return { error: 'failed' }; }
 }
+
+// ViviBot owns a separate session and never selects it in the main composer.
+export async function botTurn(state, text, signal) {
+  if (!agent) throw Error('startup');
+  const session = state.id ? {id:state.id} : await agent.create();
+  const reply = await agent.turn({session}, {text}, AbortSignal.any([signal,AbortSignal.timeout(600000)]));
+  return {id:session.id,reply};
+}
