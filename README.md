@@ -1016,6 +1016,10 @@ Select **ViviBot** in the sidebar to chat in the main pane. Choose the host to u
 
 ### ViviBot · OpenBot
 
+In ViviBot, open Connectors. Search for an app, connect it and verify consent after sign-in. Use Bots to pin or unpin a bot, Needs you to inspect a pending request, and Artifacts to preview content as text. Check the tool, account, target and scope before confirming. Always allow saves a rule. These actions require an authorized OpenBot connection. Local VOS chats do not.
+
+在 ViviBot 中打开「连接器」，搜索应用并连接，登录后返回验证。进入「机器人」置顶或取消置顶，在「待审批」查看请求，在「成果」预览文本。确认前核对工具、账号、目标和授权范围。「始终允许」会保存规则。这些操作需要已授权的 OpenBot 连接，本地 VOS 对话无需绑定。
+
 Without a NAS, choose OpenBot in ViviBot settings. Enter the service URL, organization ID and a key created under OpenBot Settings → API keys. Select **Load OpenBot conversations**, pick a conversation and save. Saving replaces local chat history. Console opens the separate list of linked devices. Messages are never automatically rerouted.
 
 没有 NAS 时，在 ViviBot 中选择 OpenBot，填写服务地址、组织 ID 和 OpenBot 设置里创建的 API Key。点击「加载 OpenBot 对话」，选择对话后保存。保存会替换本地对话记录。Console 入口单独查看绑定设备，消息不会自动转发。
