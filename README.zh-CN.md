@@ -829,3 +829,5 @@ PI-Desktop 使用 **GNU Lesser General Public License v3.0**。
 ## ViviBot
 
 从侧边栏选择 **ViviBot**，在右侧直接对话。选择当前桌面应用可使用本机 Agent，选择 OpenBot 可连接其服务。选择 Token Mesh 后进入设置，通过 Console 登录创建密钥或导入已有 API Key，加载并选择对话模型后保存。调用可能计费。也可配对 VOS 上的 ViviBot，复用 NAS 已配置的服务。引用当前对话会把已显示的消息插入草稿，请核对后再发送。此功能未增加宿主应用的公共 API。
+
+从侧栏进入 ViviBot，先选「运行位置」，再选「模型」。选择侧栏已保存的 NAS 账号后可加载 V-Scheduler 对话模型与该账号配置的 ViviBot 服务。「管理主机」使用 VOS 用户名和密码。右上角「连接器」管理当前桌面 OpenBot 组织的个人授权，完成授权后返回验证。本机可选「跟随主应用」或指定主应用提供的模型。

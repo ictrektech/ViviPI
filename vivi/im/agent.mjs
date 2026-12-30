@@ -65,5 +65,21 @@ export function createAgent(workspace, subscribe) {
   async function create() {
     return workspace.handle(request('POST', '/v1/sessions', { projectId: null }), randomUUID());
   }
-  return { sessions, turn, stop, create };
+  async function select(session, model, signal) {
+    const path = '/v1/sessions/' + encodeURIComponent(session.id);
+    const catalog = await workspace.handle(request('GET', path + '/models'), null);
+    const matches = item => item?.providerId === model.providerId && item.modelId === model.modelId;
+    if (!catalog.items.some(matches)) throw Error('Model unavailable');
+    if (!matches(catalog.selected)) {
+      const check = () => signal.throwIfAborted();
+      check();
+      await workspace.handle(request('POST',path+'/model',{...model,revision:catalog.revision},check),randomUUID());
+      const updated = await workspace.handle(request('GET',path+'/models'),null);
+      if (!matches(updated.selected)) throw Error('Model mismatch');
+    }
+  }
+  const models = async () => (await workspace.botModels()).map(({providerId,modelId,providerLabel,label}) => ({
+    label: (providerLabel || providerId) + ' · ' + (label || modelId), value:{providerId,modelId}
+  }));
+  return { sessions, turn, stop, create, select, models };
 }

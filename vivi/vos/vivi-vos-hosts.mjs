@@ -24,6 +24,7 @@ let uiLocale = app.getLocale();
 export function setLocale(locale) {
   mailLocale = locale;
   mailModule?.updateLocale(locale);
+  botModule?.updateLocale(locale);
   if (uiLocale === locale) return;
   uiLocale = locale;
   if (manager && !manager.webContents.isDestroyed()) manager.webContents.send('vivi:locale', locale);
@@ -324,7 +325,7 @@ export async function vosSidebar(owner, input, language, manual = false) {
     const root = path.dirname(moduleDir);
     botModule ??= await import(pathToFileURL(path.join(root, 'vivibot', 'main.mjs')).href);
     const { botTurn } = await import('../im/main.mjs');
-    return botModule.openBot(owner, language, networkAllowed, botTurn);
+    return botModule.openBot(owner, language, networkAllowed, botTurn, {loadHosts,platformToken,hostSession,vosSidebar,conflict:h=>lan.conflicts.has(h.id)});
   }
   if (op === 'list') {
     monitorLan();

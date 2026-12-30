@@ -707,6 +707,7 @@ export function createLanWorkspace(deps: LanWorkspaceDeps) {
   }
 
   return {
+    botModels: () => readLanModelOptions(host(), deps.readCachedModels),
     async handle(request: LanRequest, key: string | null): Promise<unknown> {
       const { method, path, query, body } = request;
       const parts = path.split("/").filter(Boolean).map(decodeURIComponent); // ["v1", ...]
