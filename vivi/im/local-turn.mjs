@@ -18,7 +18,7 @@ export function localTurn(agent,loadMail,allowed,language) {
   const lang=language.toLowerCase()
   const index=lang.startsWith('zh')?(/hant|tw|hk/.test(lang)?2:1):Math.max(0,['en','','','ja','ko','ru','fr'].indexOf(lang.split('-')[0]))
   const say=k=>messages[k][index]
-  async function turn(state,text,signal,model) {
+  async function turn(state,text,signal,model,progress) {
     signal.throwIfAborted()
     if(!allowed())throw Error('blocked')
     const provider=inboxRequest(text)
@@ -48,7 +48,7 @@ export function localTurn(agent,loadMail,allowed,language) {
       }
     }
     if(!model&&!state.id&&!(await agent.models()).length)return answer(say('model'))
-    try{return await agent(state,text,signal,model)}
+    try{return await agent(state,text,signal,model,progress)}
     catch(e){if(e.code==='MODEL_NOT_CONFIGURED')return answer(say('model'));throw e}
   }
   turn.models=agent.models
