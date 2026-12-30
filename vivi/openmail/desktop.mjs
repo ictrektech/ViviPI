@@ -165,8 +165,11 @@ export async function importCalendar(locale,task) {
 
 // The bot uses the same service and account store as the sidebar, never its cookies.
 let deviceLogin
-export async function connectFromBot({action,attempt},allowed){
-  if(!allowed()||policy()||!['capabilities','list','google','outlook','status','manage'].includes(action))throw Error('denied')
+// This private action is not available to renderer IPC.
+const recent=Symbol('recentInbox')
+export const recentInbox=(accountId,allowed)=>connectFromBot({action:recent,accountId},allowed)
+export async function connectFromBot({action,attempt,accountId},allowed){
+  if(!allowed()||policy()||![recent,'capabilities','list','google','outlook','status','manage'].includes(action))throw Error('denied')
   if(action==='manage'){await show(language);return {}}
   const active=service??=start().catch(e=>{service=null;throw e})
   const {origin,token}=await active
@@ -178,6 +181,7 @@ export async function connectFromBot({action,attempt},allowed){
     if(!result.ok||!allowed()||policy()||active!==service)throw Error('mail')
     return result.json()
   }
+  if(action===recent && accountId)return call('workspace','inbox:list',{accountId})
   if(action==='list')return call('bot:accounts')
   if(action==='capabilities')return {google:!['unconfigured','disabled'].includes(await call('google:status'))}
   if(action==='status')return attempt&&attempt===deviceLogin?.attempt?deviceLogin.state:'expired'

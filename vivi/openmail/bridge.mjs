@@ -65,3 +65,5 @@ export function mailBridge(blocked = () => false) {
   };
 }
 export const importCalendar = (locale,task)=>load().importCalendar(locale,task);
+
+export const recentInbox=(accountId,allowed)=>load().recentInbox(accountId,allowed)

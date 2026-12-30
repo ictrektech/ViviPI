@@ -325,7 +325,8 @@ export async function vosSidebar(owner, input, language, manual = false) {
     const root = path.dirname(moduleDir);
     botModule ??= await import(pathToFileURL(path.join(root, 'vivibot', 'main.mjs')).href);
     const { botTurn } = await import('../im/main.mjs');
-    return botModule.openBot(owner, language, networkAllowed, botTurn, {loadMail,loadHosts,platformToken,hostSession,vosSidebar,conflict:h=>lan.conflicts.has(h.id)});
+    const { localTurn } = await import('../im/local-turn.mjs');
+    return botModule.openBot(owner, language, networkAllowed, localTurn(botTurn,loadMail,networkAllowed,language||app.getLocale()), {loadMail,loadHosts,platformToken,hostSession,vosSidebar,conflict:h=>lan.conflicts.has(h.id)});
   }
   if (op === 'list') {
     monitorLan();

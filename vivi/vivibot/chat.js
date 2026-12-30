@@ -212,7 +212,10 @@ async function switchBot() {
   try{options=await window.viviBot('catalogue',{id})}catch{}
   if(ticket!==lookup)return
   choice.replaceChildren()
-  if(local)choice.add(new Option(t('App default','跟随主应用'),'Local'))
+  if(local){
+    const empty=['No active model · Mail','未启用模型 · 邮箱','未啟用模型 · 信箱','モデルなし · メール','모델 없음 · 메일','Нет модели · Почта','Aucun modèle · Mail'][ui.index()]
+    choice.add(new Option(options?.length===0 ? empty : t('App default','跟随主应用'),'Local'))
+  }
   if(Array.isArray(options))for(const item of options)choice.add(new Option(item.label,item.name))
   if(!choice.length){
     choice.add(new Option(options?t('No chat models','暂无对话模型'):t('Connection failed','连接失败'),''))
