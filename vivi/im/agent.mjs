@@ -17,17 +17,23 @@ export function createAgent(workspace, subscribe) {
       req.query.set('cursor',page.nextCursor);
     }
   }
-  async function turn(binding, message, signal) {
+  async function turn(binding, message, signal, progress) {
     const { session } = binding;
     const check = () => signal.throwIfAborted();
     check();
     const path = '/v1/sessions/' + encodeURIComponent(session.id) + '/turns';
     let selected;
     const early = [];
-    let answer = '';
+    let answer = '', messageId;
     const result = Promise.withResolvers();
     const abort = () => result.resolve('');
     function observe(event) {
+      if (event.type === 'message_update' && event.message?.role === 'assistant' && progress) {
+        if (messageId !== event.message.id || event.stream !== 'delta') answer = event.message.content ?? '';
+        messageId = event.message.id;
+        if (event.stream === 'delta') answer = (event.resetText ? '' : answer) + (event.deltaText ?? '');
+        if (answer && !signal.aborted) progress(answer);
+      }
       if (event.type === 'message_end' && event.message.role === 'assistant') answer = event.message.content;
       if (event.type === 'agent_end' || event.type === 'error') {
         result.resolve(event.type === 'error' ? '' : answer);
@@ -35,7 +41,7 @@ export function createAgent(workspace, subscribe) {
     }
     const off = subscribe(envelope => {
       if (!envelope.event || envelope.sessionId !== session.id || envelope.parentToolCallId || !envelope.turnId) return;
-      if (!['message_end','agent_end','error'].includes(envelope.event.type)) return;
+      if (!['message_end','agent_end','error'].includes(envelope.event.type) && !(progress && envelope.event.type === 'message_update')) return;
       if (!selected) early.push(envelope);
       else if (selected === envelope.turnId) observe(envelope.event);
     });

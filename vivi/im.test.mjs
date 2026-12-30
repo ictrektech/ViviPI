@@ -71,3 +71,22 @@ test('all transports ship locally and invalid credentials fail closed', () => {
   assert.equal(Object.keys({...socketBots,...botTransports,wechat}).length,9);
   assert.equal(validateBotSettings({enabled:true,token:'',sender:'unauthorized'},{}),undefined);
 });
+
+test('live text accumulates only matching root deltas before completion', async () => {
+  let listener;
+  const updates=[];
+  const agent=createAgent({async handle(){
+    const emit=(turnId,event)=>listener({sessionId:'s',turnId,event});
+    const delta=deltaText=>({type:'message_update',stream:'delta',message:{role:'assistant',id:'m',content:''},deltaText});
+    emit('other',delta('foreign'));
+    emit('turn',delta('first'));
+    emit('turn',delta(' second'));
+    emit('turn',{type:'message_end',message:{role:'assistant',content:'first second!'}});
+    emit('turn',{type:'agent_end'});
+    return {id:'turn'};
+  }},fn=>{listener=fn;return ()=>{listener=null}});
+  const reply=await agent.turn({session:{id:'s'}},{text:'hi'},new AbortController().signal,v=>updates.push(v));
+  assert.deepEqual(updates,['first','first second']);
+  assert.equal(reply,'first second!');
+  assert.equal(listener,null);
+});
