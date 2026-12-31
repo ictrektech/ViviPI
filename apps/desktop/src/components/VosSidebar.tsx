@@ -88,8 +88,10 @@ export function VosSidebar({call, locale, compact = false}: {call: Call; locale:
       void bridge.current({op:'close',key}).catch(() => {});
     };
   }, [active, back, caption]);
+  // The row is a peer of .sidebar-primary-item, so it must use the same type
+  // step. Inheriting made the title one step larger than its neighbours.
   const row = {display:'flex',alignItems:'center',gap:8,width:'100%',minWidth:0,
-    padding:'7px 10px',borderRadius:7,cursor:'pointer',color:'inherit',fontSize:'inherit',border:0} as const;
+    padding:'7px 10px',borderRadius:7,cursor:'pointer',color:'inherit',fontSize:'var(--text-md)',border:0} as const;
   return <div data-vos-nav="" ref={root} style={{minWidth:0,flexShrink:0}}>
     <button type="button" title={title} aria-label={title} aria-expanded={expanded}
       style={{...row,background:expanded ? '#8882' : 'transparent'}}
