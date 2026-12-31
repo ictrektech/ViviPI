@@ -68,6 +68,7 @@ jobs:
           pid=$!
           python vivi/miniskydive/build.py mini-source freefall-source
           pnpm install --frozen-lockfile
+          node --test apps/desktop/test/vos-sidebar-font-size.test.mjs
           python vivi/openmail/build.py citrusmail-source apps/desktop ${{ matrix.arch }}
           node scripts/vivipi-version.mjs --stage
           pnpm --filter '@pi-desktop/desktop^...' build
