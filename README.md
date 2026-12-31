@@ -1057,7 +1057,7 @@ Open ViviBot → Apps → Connectors. For a direct connection select a service, 
 Sync connection to Console shares the label, provider and MCP address where applicable. Never include secrets in labels or URLs. Other devices need a working Console connections service and a short-lived grant or fresh authorization. Disconnect separately on the device and in Console. Revoke provider access at the provider. Direct connections work independently of OpenBot. In OpenBot, open All connectors to search the organization’s available directory and add an app with permission. An API key option there still uses the organization's integration provider.
 
 ### ViviBot local inbox
-In ViviBot select ViviPI and ask “check my Gmail” or “check my Outlook”. Mail lists up to five recent inbox headers per connected account locally, without a model or OpenBot. These headers appear in local chat history. Offline results are flagged instead of showing cached messages as new. For general chat, enable a provider and model in Settings and refresh the model list. No public API changes.
+In ViviBot select ViviPI and ask “check my Gmail” or “check my Outlook”. Mail lists up to five recent headers followed by up to five additional unread headers per account locally, without a model or OpenBot. “看下我gmail邮件里有什么需要处理的吗” checks starred and unread messages. Each group appears as its query finishes. The headers remain in local chat history. Offline results are flagged instead of showing cached messages as new. For general chat, enable a provider and model in Settings and refresh the model list. No public API changes.
 
 In desktop ViviBot → Apps → Connectors → Public tools, choose Microsoft Learn, DeepWiki, Context7, Cloudflare Docs or grep.app. Check the HTTPS address, verify, then preview tools and confirm your query. No OpenBot account or token is required. Only these exact public URLs can use synthetic proxy DNS without a token. Custom servers still require a public address. Removing a local connection stops further calls through it. The public API is unchanged.
 
@@ -1066,3 +1066,11 @@ In desktop ViviBot → Apps → Connectors → Public tools, choose Microsoft Le
 ViviBot displays incoming answer text while a supported chat model is generating. Tool calls and reasoning can delay the first words. When a service provides only finished messages, ViviBot shows the final answer when available. Check the original conversation before resending interrupted work.
 
 支持流式输出的模型会在 ViviBot 对话中逐段显示正文。思考或调用工具期间可能暂时没有正文。仅提供完整消息的服务会在生成结束后显示结果。连接中断时请先检查原会话，避免重复发送。
+
+### ViviBot · Direct chat / 仅模型对话
+
+On desktop, choose **Run on → Direct chat only**, select Token Mesh or OpenCode Zen under **Provider**, then open settings to load models with your API key. These providers also appear in the local model picker. Selecting one switches to a separate chat without local agent tools. Return to the local agent to resume its draft. The public API is unchanged.
+
+在桌面版选择「运行位置 → 仅模型对话」，在「模型服务」中选择 Token Mesh 或 OpenCode Zen，然后打开设置，用自己的 API 密钥加载模型。也可从本机模型列表选择这两项。直连会打开独立对话，无法调用本机工具。切回本机助手可恢复原草稿。公开 API 没有变化。
+
+在 ViviPI 中询问「看一下我gmail邮箱有什么新的东西」会先显示最近邮件，再补充未读邮件。问「看下我gmail邮件里有什么需要处理的吗」会先查星标，再查未读。每个邮箱每组最多五条，按查询完成顺序更新。邮件标题保留在本地会话中，不发送给模型。
