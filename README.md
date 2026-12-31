@@ -1012,6 +1012,8 @@ Choose models per engine under Settings → MiniSkydive / Freefall and start. Gr
 
 ## ViviBot
 
+Select a signed-in VOS host and open **Host apps → Discover actions**. Ask for an operation such as “List Image Studio templates”. Availability depends on account permissions and the app’s published interface. Check the target and parameters before approving a change.
+
 Select **ViviBot** in the sidebar to chat in the main pane. Choose the host to use its configured agent, OpenBot for its service, or Token Mesh for direct chat. In Token Mesh settings sign in with Console to create a key or import an existing key, load chat models, select one and save. Calls may incur charges. For shared NAS access, pair the device with ViviBot on VOS and choose its configured connection. Quoting the current conversation inserts rendered text into the draft. Review it before sending. This integration adds no public host API.
 
 ### ViviBot · OpenBot
