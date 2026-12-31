@@ -21,8 +21,8 @@ async function run(text, accounts, page, locale='zh-CN'){
 }
 const accounts=[{label:'test@gmail.com',provider:'gmail'},{label:'other@example.com',provider:'outlook'}]
 test('local Gmail request reaches a matching mailbox even with all models disabled',async()=>{
-  const {reads,reply}=await run(query,accounts,{offline:[],failed:[],messages:[{subject:'Test newsletter',text:'secret body',from:{name:'QA'}}]})
-  assert.equal(reads,1)
+  const {reads,reply}=await run(query,accounts,{offline:[],failed:[],messages:[{id:'sample',subject:'Test newsletter',text:'secret body',from:{name:'QA'}}]})
+  assert.equal(reads,2)
   assert.match(reply,/QA · Test newsletter/)
   assert.doesNotMatch(reply,/secret body/)
 })
@@ -35,3 +35,31 @@ test('setup, stale inbox, empty inbox and missing chat models are distinct',asyn
 test('quoted, unrelated and compound requests never trigger the inbox shortcut',()=>{
   for(const text of ['翻译：'+query,query+'并转发','delete Gmail messages','do not check my gmail','Gmail','check my gmail\nthen reply'])assert.equal(inboxRequest(text),undefined)
 })
+
+for (const [text,first] of [[query,'recent'],['看下我gmail邮件里有什么需要处理的吗','flagged']]) {
+  test('Gmail shows '+first+' before unread finishes without calling a model',async()=>{
+    let record,finish
+    const kinds=[]
+    const mail={connectFromBot:async()=>accounts,recentInbox:async(label,allowed,kind)=>{
+      kinds.push(kind)
+      if(kind==='unread') await new Promise(resolve=>{finish=resolve})
+      return {offline:[],failed:[],messages:[{id:'a',subject:'First header',text:'private body'},...(kind==='unread'?[{id:'b',subject:'Second header'}]:[])]}
+    }}
+    const host=localTurn(async()=>assert.fail('unexpected model'),async()=>mail,()=>true,'zh-CN')
+    const bot=controller({host,load:()=>record,save:(_,r)=>{record=structuredClone(r)},allowed:()=>true,notify:()=>{}})
+    const view=()=>bot.request('view',{engine:'Local'})
+    bot.request('send',{engine:'Local',text})
+    await new Promise(r=>setImmediate(r))
+    assert.deepEqual(kinds,[first,'unread'])
+    assert.equal(view().busy,true)
+    assert.match(view().partial,/First header/)
+    assert.doesNotMatch(view().partial,/private body|Second header/)
+    finish()
+    await new Promise(r=>setImmediate(r))
+    const reply=view().history.at(-1).text
+    assert.equal(view().busy,false)
+    assert.equal(reply.match(/First header/g)?.length,1)
+    assert.match(reply,/Second header/)
+    assert.doesNotMatch(reply,/private body/)
+  })
+}

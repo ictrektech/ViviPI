@@ -167,8 +167,8 @@ export async function importCalendar(locale,task) {
 let deviceLogin
 // This private action is not available to renderer IPC.
 const recent=Symbol('recentInbox')
-export const recentInbox=(accountId,allowed)=>connectFromBot({action:recent,accountId},allowed)
-export async function connectFromBot({action,attempt,accountId},allowed){
+export const recentInbox=(accountId,allowed,kind,signal)=>connectFromBot({action:recent,accountId,kind,signal},allowed)
+export async function connectFromBot({action,attempt,accountId,kind,signal},allowed){
   if(!allowed()||policy()||![recent,'capabilities','list','google','outlook','status','manage'].includes(action))throw Error('denied')
   if(action==='manage'){await show(language);return {}}
   const active=service??=start().catch(e=>{service=null;throw e})
@@ -177,11 +177,11 @@ export async function connectFromBot({action,attempt,accountId},allowed){
     if(!allowed()||policy()||active!==service)throw Error('denied')
     const result=await fetch(origin+'/vivi-review',{method:'POST',redirect:'error',credentials:'omit',
       headers:{origin,'content-type':'application/json','x-vivi-key':token},
-      body:JSON.stringify({name,args}),signal:AbortSignal.timeout(20000)})
+      body:JSON.stringify({name,args}),signal:action===recent&&signal?AbortSignal.any([signal,AbortSignal.timeout(20000)]):AbortSignal.timeout(20000)})
     if(!result.ok||!allowed()||policy()||active!==service)throw Error('mail')
     return result.json()
   }
-  if(action===recent && accountId)return call('workspace','inbox:list',{accountId})
+  if(action===recent && accountId)return call('workspace','inbox:list',{accountId,kind})
   if(action==='list')return call('bot:accounts')
   if(action==='capabilities')return {google:!['unconfigured','disabled'].includes(await call('google:status'))}
   if(action==='status')return attempt&&attempt===deviceLogin?.attempt?deviceLogin.state:'expired'

@@ -199,7 +199,8 @@ export function createHub(file, secret, api) {
         const pages=await Promise.all(ids.map(async account=>{
           try {
             const cursor=input.cursors?.[account]
-            const page=await api('messages?folder=INBOX'+(cursor?'&before='+encodeURIComponent(cursor):''),'GET',undefined,account)
+            const filter=ui&&['unread','flagged'].includes(input.kind)?'&'+input.kind+'=1':''
+            const page=await api('messages?folder=INBOX'+filter+(cursor?'&before='+encodeURIComponent(cursor):''),'GET',undefined,account)
             check(epoch===generation)
             return {account,cursor:page.cursor,items:transaction(()=>page.messages.map(m=>cache(account,m)))}
           } catch(e) {
