@@ -21,7 +21,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: pnpm/action-setup@v6
@@ -37,7 +37,7 @@ jobs:
           echo "FREEFALL_REV=$(cat vivi/miniskydive/freefall-revision)" >> "$GITHUB_ENV"
           for f in vivi/im/*.mjs vivi/vos/*.mjs vivi/miniskydive/*.mjs; do node --check "$f"; done
           node --test vivi/*.test.mjs vivi/miniskydive/*.test.mjs
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           repository: MiG-NJU/MiniSkydive
           ref: ${{ env.MINI_REV }}
@@ -90,7 +90,7 @@ jobs:
     runs-on: macos-15
     environment: macos-release
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -120,7 +120,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/download-artifact@v7
